@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Trash2, Loader2, Maximize2 } from 'lucide-react';
+import { Camera, Trash2, Loader2, Maximize2, ImageOff } from 'lucide-react';
 import { compressImage } from '@/lib/imageCompressor';
 import { useApp } from '@/context/AppContext';
 
@@ -102,28 +102,58 @@ export default function PhotoUploader({ photoId, onChange, label = 'Upload Foto'
 export function PhotoThumb({ photoId, className = 'h-14 w-14' }) {
   const { resolvePhotoUrl, setLightboxSrc, photoUrls } = useApp();
   const [resolvedSrc, setResolvedSrc] = useState(null);
+  const [failedId, setFailedId] = useState(null);
 
   const cachedSrc = photoId ? photoUrls[photoId] : null;
   const src = photoId ? cachedSrc || resolvedSrc : null;
+  const isFailed = Boolean(photoId && failedId === photoId && !cachedSrc);
 
   useEffect(() => {
     let active = true;
     if (!photoId || cachedSrc) return;
     resolvePhotoUrl(photoId).then((url) => {
-      if (active && url) setResolvedSrc(url);
+      if (!active) return;
+      if (url) {
+        setResolvedSrc(url);
+      } else {
+        setFailedId(photoId);
+      }
     });
     return () => {
       active = false;
     };
   }, [photoId, cachedSrc, resolvePhotoUrl]);
 
-  if (!photoId || !src) return null;
+  if (!photoId) return null;
+
+  if (isFailed) {
+    return (
+      <div
+        className={`${className} rounded-xl border border-[#E8E5DF] bg-[#FAF9F6] flex items-center justify-center text-[#6E6A65]/50 shrink-0`}
+        title="Foto tidak dapat dimuat"
+      >
+        <ImageOff className="h-5 w-5" />
+      </div>
+    );
+  }
+
+  if (!src) {
+    return (
+      <div
+        className={`${className} rounded-xl border border-[#E8E5DF] bg-[#EFECE6] animate-pulse shrink-0`}
+        aria-label="Memuat foto..."
+      />
+    );
+  }
 
   return (
     <img
       src={src}
       alt="Foto"
+      loading="lazy"
+      decoding="async"
       onClick={() => setLightboxSrc(src)}
+      onError={() => setFailedId(photoId)}
       className={`${className} object-cover rounded-xl border border-[#E8E5DF] cursor-pointer hover:opacity-90 transition shrink-0`}
     />
   );

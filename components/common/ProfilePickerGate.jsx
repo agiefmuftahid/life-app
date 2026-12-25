@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Lock, ArrowLeft } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
+import { getProfileColorHex } from '@/lib/defaultData';
 
 export default function ProfilePickerGate() {
   const { needsProfilePick, profiles, switchProfile } = useApp();
@@ -59,9 +60,8 @@ export default function ProfilePickerGate() {
                     <Lock className="h-3.5 w-3.5 text-[#6E6A65] absolute top-3 right-3" />
                   )}
                   <span
-                    className={`h-12 w-12 rounded-2xl text-white font-bold text-lg flex items-center justify-center shadow-sm ${
-                      idx === 0 ? 'bg-[#4E7A65]' : 'bg-[#D96B43]'
-                    }`}
+                    className="h-12 w-12 rounded-2xl text-white font-bold text-lg flex items-center justify-center shadow-sm"
+                    style={{ backgroundColor: getProfileColorHex(p.color, idx) }}
                   >
                     {(p.name || 'P').charAt(0).toUpperCase()}
                   </span>

@@ -18,6 +18,7 @@ import {
 import { useApp } from '@/context/AppContext';
 import FormModal from '@/components/common/FormModal';
 import { isGoogleConfigured } from '@/lib/driveSync';
+import { getProfileColorHex } from '@/lib/defaultData';
 
 export default function MobileQuickMenu() {
   const {
@@ -168,6 +169,8 @@ export default function MobileQuickMenu() {
   }
 
   const initial = (activeProfile?.name || 'A').charAt(0).toUpperCase();
+  const activeIdx = profiles.findIndex((p) => p.id === activeProfileId);
+  const activeColorHex = getProfileColorHex(activeProfile?.color, activeIdx >= 0 ? activeIdx : 0);
 
   return (
     <div className="flex md:hidden items-center gap-1.5 shrink-0">
@@ -187,7 +190,10 @@ export default function MobileQuickMenu() {
         onClick={() => setSheetOpen(true)}
         className="inline-flex items-center gap-1.5 rounded-full border border-[#E8E5DF] bg-[#FAF9F6] hover:bg-[#FFFFFF] pl-1 pr-2.5 py-1 text-xs font-semibold text-[#2B2A29] transition active:scale-[0.98]"
       >
-        <span className="h-6 w-6 rounded-full bg-[#D96B43] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+        <span
+          className="h-6 w-6 rounded-full text-white text-[11px] font-bold flex items-center justify-center shrink-0"
+          style={{ backgroundColor: activeColorHex }}
+        >
           {initial}
         </span>
         <span className="max-w-[58px] truncate">{activeProfile?.name || 'Agief'}</span>
@@ -206,11 +212,12 @@ export default function MobileQuickMenu() {
           {/* Profil Personal */}
           <div className="space-y-2.5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6E6A65]">
-              Profil Personal (To-Do, Exercise, Books, Projects, Notes)
+              Profil Pengguna
             </p>
             <div className="grid grid-cols-2 gap-2.5">
-              {profiles.map((p) => {
+              {profiles.map((p, idx) => {
                 const active = p.id === activeProfileId;
+                const pHex = getProfileColorHex(p.color, idx);
                 return (
                   <button
                     key={p.id}
@@ -218,15 +225,14 @@ export default function MobileQuickMenu() {
                     onClick={() => handleSelectProfile(p)}
                     className={`flex items-center justify-between gap-2 rounded-2xl border p-3 text-left transition ${
                       active
-                        ? 'bg-[#D96B43]/10 border-[#D96B43] text-[#C25A34]'
+                        ? 'bg-[#4E7A65]/10 border-[#4E7A65] text-[#2B2A29]'
                         : 'bg-[#FFFFFF] border-[#E8E5DF] text-[#2B2A29]'
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`h-7 w-7 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
-                          active ? 'bg-[#D96B43] text-white' : 'bg-[#FAF9F6] text-[#6E6A65] border border-[#E8E5DF]'
-                        }`}
+                        className="h-7 w-7 rounded-full text-xs font-bold text-white flex items-center justify-center shrink-0"
+                        style={{ backgroundColor: pHex }}
                       >
                         {(p.name || 'P').charAt(0).toUpperCase()}
                       </span>

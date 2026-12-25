@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { X, Cloud, Download, Upload, FileSpreadsheet, KeyRound, User } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { isGoogleConfigured } from '@/lib/driveSync';
+import { PROFILE_COLORS } from '@/lib/defaultData';
 
 export default function SettingsModal() {
   const {
@@ -27,6 +28,9 @@ export default function SettingsModal() {
   const [profileNames, setProfileNames] = useState(() =>
     Object.fromEntries((profiles || []).map((p) => [p.id, p.name]))
   );
+  const [profileColors, setProfileColors] = useState(() =>
+    Object.fromEntries((profiles || []).map((p, idx) => [p.id, p.color || (idx === 0 ? 'sage' : 'terracotta')]))
+  );
   const [geminiKey, setGeminiKey] = useState(data?.settings?.geminiApiKey || '');
   const [statusMsg, setStatusMsg] = useState('');
   const [errMsg, setErrMsg] = useState('');
@@ -39,9 +43,10 @@ export default function SettingsModal() {
 
   const handleSaveSettings = (e) => {
     e.preventDefault();
-    const updatedProfiles = (profiles || []).map((p) => ({
+    const updatedProfiles = (profiles || []).map((p, idx) => ({
       ...p,
       name: (profileNames[p.id] || p.name).trim() || p.name,
+      color: profileColors[p.id] || p.color || (idx === 0 ? 'sage' : 'terracotta'),
     }));
     updateData((prev) => ({
       ...prev,
@@ -116,21 +121,49 @@ export default function SettingsModal() {
 
             <div>
               <label className="block text-xs font-medium text-[#6E6A65] mb-1.5">
-                Nama Profil Personal (To-Do, Exercise, Books, Projects, Notes)
+                Profil Pengguna (Nama & Warna Avatar)
               </label>
-              <div className="grid grid-cols-2 gap-2.5">
-                {(profiles || []).map((p, idx) => (
-                  <input
-                    key={p.id}
-                    type="text"
-                    value={profileNames[p.id] ?? p.name}
-                    onChange={(e) =>
-                      setProfileNames((prev) => ({ ...prev, [p.id]: e.target.value }))
-                    }
-                    placeholder={`Profil ${idx + 1}`}
-                    className="rounded-xl border border-[#E8E5DF] px-3 py-2 text-sm focus:border-[#4E7A65] focus:outline-none"
-                  />
-                ))}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {(profiles || []).map((p, idx) => {
+                  const chosenColor = profileColors[p.id] || p.color || (idx === 0 ? 'sage' : 'terracotta');
+                  const hex = PROFILE_COLORS.find((c) => c.key === chosenColor)?.hex || '#4E7A65';
+                  const displayName = profileNames[p.id] ?? p.name;
+                  return (
+                    <div key={p.id} className="rounded-xl border border-[#E8E5DF] bg-[#FAF9F6] p-2.5 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="h-8 w-8 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm"
+                          style={{ backgroundColor: hex }}
+                        >
+                          {(displayName || 'P').charAt(0).toUpperCase()}
+                        </span>
+                        <input
+                          type="text"
+                          value={displayName}
+                          onChange={(e) =>
+                            setProfileNames((prev) => ({ ...prev, [p.id]: e.target.value }))
+                          }
+                          placeholder={`Profil ${idx + 1}`}
+                          className="flex-1 min-w-0 rounded-lg border border-[#E8E5DF] bg-[#FFFFFF] px-2.5 py-1.5 text-sm focus:border-[#4E7A65] focus:outline-none"
+                        />
+                      </div>
+                      <div className="flex items-center gap-1.5 pl-1">
+                        {PROFILE_COLORS.map((c) => (
+                          <button
+                            key={c.key}
+                            type="button"
+                            onClick={() => setProfileColors((prev) => ({ ...prev, [p.id]: c.key }))}
+                            title={c.label}
+                            className={`h-5 w-5 rounded-full transition ${
+                              chosenColor === c.key ? 'ring-2 ring-offset-1 ring-[#2B2A29] scale-110' : 'opacity-70 hover:opacity-100'
+                            }`}
+                            style={{ backgroundColor: c.hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 

@@ -10,10 +10,11 @@ import {
   Dumbbell,
   Landmark,
   Calendar as CalendarIcon,
+  AlertTriangle,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { aggregateCalendarEvents, MODULE_COLORS } from '@/lib/calendarAggregator';
-import { addDaysISO, formatDateID, formatRupiah, getTodayISO } from '@/lib/formatters';
+import { addDaysISO, daysUntil, formatDateID, formatRupiah, getTodayISO } from '@/lib/formatters';
 
 const DAYS_HEADER = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 const MONTHS_ID = [
@@ -62,6 +63,52 @@ export default function HomeModule() {
       minsWeek,
       totalBalance,
     };
+  }, [data, today]);
+
+  const urgentAlerts = useMemo(() => {
+    const alerts = [];
+
+    const overdueCount = (data.todos || []).filter((t) => !t.done && t.date && t.date < today).length;
+    if (overdueCount > 0) {
+      alerts.push({
+        id: 'overdue',
+        module: 'todos',
+        text: `${overdueCount} tugas sudah melewati jadwal`,
+        tone: 'text-[#C84B31] bg-[#C84B31]/10 border-[#C84B31]/20',
+      });
+    }
+
+    const expiringMeds = (data.health?.meds || []).filter((m) => {
+      const d = daysUntil(m.expiryDate);
+      return d !== null && d <= 30;
+    });
+    if (expiringMeds.length > 0) {
+      alerts.push({
+        id: 'meds',
+        module: 'health',
+        text: `${expiringMeds.length} obat mendekati / lewat kadaluarsa`,
+        tone: 'text-[#9B6D12] bg-[#D99B26]/12 border-[#D99B26]/25',
+      });
+    }
+
+    const monthKey = today.slice(0, 7);
+    const overBudget = (data.finance?.categories || []).filter((cat) => {
+      if (!cat.limit || cat.limit <= 0) return false;
+      const spent = (data.finance?.transactions || [])
+        .filter((t) => t.type === 'expense' && t.categoryId === cat.id && t.date?.startsWith(monthKey))
+        .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+      return spent / cat.limit >= 0.9;
+    });
+    if (overBudget.length > 0) {
+      alerts.push({
+        id: 'budget',
+        module: 'finance',
+        text: `${overBudget.length} pos anggaran bulan ini sudah ≥ 90%`,
+        tone: 'text-[#C25A34] bg-[#D96B43]/10 border-[#D96B43]/25',
+      });
+    }
+
+    return alerts;
   }, [data, today]);
 
   const allEvents = useMemo(() => aggregateCalendarEvents(data), [data]);
@@ -183,6 +230,29 @@ export default function HomeModule() {
           </p>
         </button>
       </div>
+
+      {/* Peringatan Penting Otomatis — hanya tampil jika ada hal mendesak */}
+      {urgentAlerts.length > 0 && (
+        <div className="rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-3.5 space-y-2 shadow-sm">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#2B2A29]">
+            <AlertTriangle className="h-3.5 w-3.5 text-[#D96B43]" />
+            <span>Perlu Perhatian</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {urgentAlerts.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => setActiveModule(a.module)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition hover:opacity-85 ${a.tone}`}
+              >
+                <span>{a.text}</span>
+                <ArrowRight className="h-3 w-3 shrink-0" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Kalender Modern + Panel Agenda */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">

@@ -21,7 +21,7 @@ export async function GET(request, context) {
       status: 200,
       headers: {
         'Content-Type': contentType,
-        'Cache-Control': 'private, max-age=86400',
+        'Cache-Control': 'private, max-age=31536000, immutable',
       },
     });
   } catch (err) {

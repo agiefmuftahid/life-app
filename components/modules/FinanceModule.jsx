@@ -165,8 +165,7 @@ export default function FinanceModule() {
 
   const currentMonth = selectedMonth || today.slice(0, 7);
 
-  // Charts data
-  const incomeVsExpenseData = useMemo(() => {
+  const monthlySummary = useMemo(() => {
     const monthly = transactions.filter((t) => t.date?.startsWith(currentMonth));
     const income = monthly
       .filter((t) => t.type === 'income')
@@ -174,18 +173,34 @@ export default function FinanceModule() {
     const expense = monthly
       .filter((t) => t.type === 'expense')
       .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+
+    const [yStr, mStr] = currentMonth.split('-');
+    const prevDate = new Date(Number(yStr), Number(mStr) - 2, 1);
+    const prevKey = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+    const prevExpense = transactions
+      .filter((t) => t.type === 'expense' && t.date?.startsWith(prevKey))
+      .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+
+    const diffPct =
+      prevExpense > 0 ? Math.round(((expense - prevExpense) / prevExpense) * 100) : null;
+
+    return { income, expense, net: income - expense, prevExpense, diffPct };
+  }, [transactions, currentMonth]);
+
+  // Charts data
+  const incomeVsExpenseData = useMemo(() => {
     return {
       labels: ['Pemasukan', 'Pengeluaran'],
       datasets: [
         {
           label: 'Bulan Ini (Rp)',
-          data: [income, expense],
+          data: [monthlySummary.income, monthlySummary.expense],
           backgroundColor: ['#4E7A65', '#D96B43'],
           borderRadius: 8,
         },
       ],
     };
-  }, [transactions, currentMonth]);
+  }, [monthlySummary]);
 
   const trendChartData = useMemo(() => {
     if (trendMode === '7d') {
@@ -671,17 +686,65 @@ export default function FinanceModule() {
         <div className="space-y-5">
           <AICard moduleKey="finance" moduleName="Finance" />
 
+          {/* Ringkasan Bulanan & Perbandingan Bulan Lalu */}
+          <div className="rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold text-[#2B2A29]">Ringkasan Bulanan</h3>
+                {monthlySummary.diffPct !== null && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap ${
+                      monthlySummary.diffPct <= 0
+                        ? 'bg-[#4E7A65]/10 text-[#3F6553]'
+                        : 'bg-[#C84B31]/10 text-[#C84B31]'
+                    }`}
+                  >
+                    {monthlySummary.diffPct <= 0
+                      ? `↓ ${Math.abs(monthlySummary.diffPct)}% lebih hemat`
+                      : `↑ ${monthlySummary.diffPct}% vs bln lalu`}
+                  </span>
+                )}
+              </div>
+              <input
+                type="month"
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                className="rounded-lg border border-[#E8E5DF] bg-[#FAF9F6] px-2 py-1 text-[11px] font-semibold text-[#2B2A29]"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-xl bg-[#FAF9F6] border border-[#E8E5DF] p-2.5">
+                <p className="text-[10px] font-medium text-[#6E6A65]">Pemasukan</p>
+                <p className="text-xs sm:text-sm font-bold text-[#4E7A65] truncate mt-0.5">
+                  {formatRupiah(monthlySummary.income)}
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#FAF9F6] border border-[#E8E5DF] p-2.5">
+                <p className="text-[10px] font-medium text-[#6E6A65]">Pengeluaran</p>
+                <p className="text-xs sm:text-sm font-bold text-[#D96B43] truncate mt-0.5">
+                  {formatRupiah(monthlySummary.expense)}
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#FAF9F6] border border-[#E8E5DF] p-2.5">
+                <p className="text-[10px] font-medium text-[#6E6A65]">Sisa (Nett)</p>
+                <p
+                  className={`text-xs sm:text-sm font-bold truncate mt-0.5 ${
+                    monthlySummary.net >= 0 ? 'text-[#2B2A29]' : 'text-[#C84B31]'
+                  }`}
+                >
+                  {monthlySummary.net < 0 ? '-' : ''}
+                  {formatRupiah(Math.abs(monthlySummary.net))}
+                </p>
+              </div>
+            </div>
+          </div>
+
           {/* 2 Grafik Ringkas */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4">
               <div className="flex items-center justify-between gap-2 mb-3">
                 <h3 className="text-sm font-bold text-[#2B2A29]">Pemasukan vs Pengeluaran</h3>
-                <input
-                  type="month"
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="rounded-lg border border-[#E8E5DF] bg-[#FAF9F6] px-2 py-1 text-[11px] font-semibold text-[#2B2A29]"
-                />
               </div>
               <div className="h-52">
                 <Bar data={incomeVsExpenseData} options={RUPIAH_CHART_OPTIONS} />

@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { User, ChevronDown, Check, Lock, KeyRound } from 'lucide-react';
+import { ChevronDown, Check, Lock, KeyRound } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import FormModal from '@/components/common/FormModal';
+import { getProfileColorHex } from '@/lib/defaultData';
 
 export default function ProfileSwitcher() {
   const { profiles, activeProfile, activeProfileId, switchProfile, updateActiveProfilePin } = useApp();
@@ -94,7 +95,17 @@ export default function ProfileSwitcher() {
         title="Ganti profil personal"
         className="inline-flex items-center gap-1.5 rounded-full border border-[#E8E5DF] bg-[#FAF9F6] hover:bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#2B2A29] transition"
       >
-        <User className="h-3.5 w-3.5 text-[#D96B43]" />
+        <span
+          className="h-5 w-5 rounded-full text-white text-[10px] font-bold flex items-center justify-center shrink-0"
+          style={{
+            backgroundColor: getProfileColorHex(
+              activeProfile?.color,
+              Math.max(0, profiles.findIndex((p) => p.id === activeProfileId))
+            ),
+          }}
+        >
+          {(activeProfile?.name || 'A').charAt(0).toUpperCase()}
+        </span>
         <span className="max-w-[90px] truncate">{activeProfile?.name || 'Agief'}</span>
         {activeProfile?.pin && <Lock className="h-3 w-3 text-[#6E6A65]" />}
         <ChevronDown className="h-3 w-3 text-[#6E6A65]" />

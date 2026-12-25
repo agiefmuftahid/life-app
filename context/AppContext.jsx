@@ -33,9 +33,11 @@ const AppContext = createContext(null);
 export function AppProvider({ children }) {
   const [rootData, setRootData] = useState(() => normalizeRootData(createDefaultData()));
   const [hydrated, setHydrated] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const [activeModule, setActiveModule] = useState('home');
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState(null);
   const [toast, setToast] = useState(null);
@@ -677,19 +679,11 @@ export function AppProvider({ children }) {
 
       if (!photoId.startsWith('localphoto_')) {
         if (serverDriveEnabled || serverEnabledRef.current) {
-          try {
-            const res = await fetch(`/api/drive/photos/${encodeURIComponent(photoId)}`, {
-              headers: passcodeRef.current ? { 'x-app-passcode': passcodeRef.current } : {},
-            });
-            if (res.ok) {
-              const blob = await res.blob();
-              const objUrl = URL.createObjectURL(blob);
-              setPhotoUrls((prev) => ({ ...prev, [photoId]: objUrl }));
-              return objUrl;
-            }
-          } catch {
-            return null;
-          }
+          const directUrl = passcodeRef.current
+            ? `/api/drive/photos/${encodeURIComponent(photoId)}?passcode=${encodeURIComponent(passcodeRef.current)}`
+            : `/api/drive/photos/${encodeURIComponent(photoId)}`;
+          setPhotoUrls((prev) => ({ ...prev, [photoId]: directUrl }));
+          return directUrl;
         }
 
         if (driveAuth.token) {
@@ -771,6 +765,26 @@ export function AppProvider({ children }) {
     }
   }, [driveAuth, pushToClientDrive, pushToServerDrive, showToast]);
 
+  const refreshData = useCallback(async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    const minDelay = new Promise((resolve) => setTimeout(resolve, 480));
+    try {
+      if (serverEnabledRef.current) {
+        const [ok] = await Promise.all([
+          syncFromServerDrive(null, { notifyOnUpdate: false }),
+          minDelay,
+        ]);
+        showToast(ok ? 'Data terbaru berhasil dimuat' : 'Gagal menyegarkan dari Drive', ok ? 'success' : 'info');
+      } else {
+        await minDelay;
+        showToast('Tampilan diperbarui', 'info');
+      }
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [isRefreshing, showToast, syncFromServerDrive]);
+
   const unlockWithPasscode = useCallback(
     async (pin) => {
       return syncFromServerDrive(pin);
@@ -783,6 +797,8 @@ export function AppProvider({ children }) {
       value={{
         data,
         hydrated,
+        isRefreshing,
+        refreshData,
         updateData,
         activeYear,
         availableYears,
@@ -801,6 +817,8 @@ export function AppProvider({ children }) {
         setActiveModule,
         quickAddOpen,
         setQuickAddOpen,
+        globalSearchOpen,
+        setGlobalSearchOpen,
         settingsOpen,
         setSettingsOpen,
         lightboxSrc,

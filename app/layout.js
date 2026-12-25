@@ -1,4 +1,3 @@
-import Script from 'next/script';
 import './globals.css';
 import { AppProvider } from '@/context/AppContext';
 
@@ -32,11 +31,16 @@ export default function RootLayout({ children }) {
   return (
     <html lang="id">
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        />
         <link rel="icon" href="/icons/icon-192.png" type="image/png" />
         <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
       </head>
       <body className="bg-[#FAF9F6] text-[#2B2A29] antialiased selection:bg-[#D96B43]/20">
-        <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" />
         <AppProvider>{children}</AppProvider>
       </body>
     </html>
