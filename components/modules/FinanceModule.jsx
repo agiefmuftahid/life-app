@@ -720,21 +720,29 @@ export default function FinanceModule() {
 
           {/* Inline Daily Expense Bar */}
           <div className="rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-[#2B2A29]">Catat Pengeluaran Harian</h3>
-              <div className="flex items-center gap-2">
+            <div className="space-y-2.5 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#2B2A29] whitespace-nowrap">Catat Pengeluaran Harian</h3>
                 <input
                   type="date"
                   value={dailyDateFilter}
                   onChange={(e) => setDailyDateFilter(e.target.value)}
-                  className="rounded-xl border border-[#E8E5DF] px-2.5 py-1.5 text-xs"
+                  className="sm:hidden rounded-xl border border-[#E8E5DF] bg-[#FAF9F6] px-2.5 py-1.5 text-xs shrink-0"
+                />
+              </div>
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
+                <input
+                  type="date"
+                  value={dailyDateFilter}
+                  onChange={(e) => setDailyDateFilter(e.target.value)}
+                  className="hidden sm:block rounded-xl border border-[#E8E5DF] px-2.5 py-1.5 text-xs"
                 />
                 <button
                   type="button"
                   onClick={() => setRecModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8E5DF] bg-[#FAF9F6] hover:border-[#4E7A65] text-[#2B2A29] px-3 py-1.5 text-xs font-semibold transition"
+                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#E8E5DF] bg-[#FAF9F6] hover:border-[#4E7A65] text-[#2B2A29] px-3 py-1.5 text-xs font-semibold transition"
                 >
-                  <Repeat className="h-3.5 w-3.5 text-[#4E7A65]" />
+                  <Repeat className="h-3.5 w-3.5 text-[#4E7A65] shrink-0" />
                   <span>Rutin Bulanan</span>
                 </button>
                 <button
@@ -749,9 +757,9 @@ export default function FinanceModule() {
                     setModalPhoto(null);
                     setDetailModalOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#4E7A65] text-[#4E7A65] hover:bg-[#4E7A65]/10 px-3 py-1.5 text-xs font-semibold transition"
+                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#4E7A65] text-[#4E7A65] hover:bg-[#4E7A65]/10 px-3 py-1.5 text-xs font-semibold transition"
                 >
-                  <Receipt className="h-3.5 w-3.5" />
+                  <Receipt className="h-3.5 w-3.5 shrink-0" />
                   <span>+ Detail & Struk</span>
                 </button>
               </div>
@@ -1032,9 +1040,9 @@ export default function FinanceModule() {
                     setTfNote('');
                     setTransferModalOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#4E7A65] text-[#4E7A65] hover:bg-[#4E7A65]/10 text-xs sm:text-sm font-semibold px-3 py-2 transition"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#4E7A65] text-[#4E7A65] hover:bg-[#4E7A65]/10 text-xs sm:text-sm font-semibold px-3 py-2 transition"
                 >
-                  <ArrowLeftRight className="h-4 w-4" />
+                  <ArrowLeftRight className="h-4 w-4 shrink-0" />
                   <span>Transfer</span>
                 </button>
               )}
@@ -1048,9 +1056,9 @@ export default function FinanceModule() {
                   setWalColor('sky');
                   setWalModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#4E7A65] hover:bg-[#3F6553] text-white text-xs sm:text-sm font-semibold px-3.5 py-2 shadow-sm transition"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#4E7A65] hover:bg-[#3F6553] text-white text-xs sm:text-sm font-semibold px-3.5 py-2 shadow-sm transition"
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="h-4 w-4 shrink-0" />
                 <span>Tambah Dompet</span>
               </button>
             </div>

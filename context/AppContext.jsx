@@ -8,7 +8,6 @@ import {
   createEmptyPersonalSlice,
   createNewYearSlice,
   extractPersonalSlice,
-  extractSharedSlice,
   normalizeRootData,
   normalizeYearSlice,
 } from '@/lib/defaultData';
@@ -137,14 +136,12 @@ export function AppProvider({ children }) {
   const data = useMemo(() => {
     const yearSlice =
       rootData.years?.[activeYear] || normalizeYearSlice(createDefaultData(), profiles);
-    const shared = extractSharedSlice(yearSlice);
     const personal =
       yearSlice.personal?.[resolvedProfileId] || createEmptyPersonalSlice();
     return {
       version: rootData.version,
       updatedAt: rootData.updatedAt,
       settings: rootData.settings,
-      ...shared,
       ...personal,
     };
   }, [rootData, activeYear, profiles, resolvedProfileId]);
@@ -392,11 +389,9 @@ export function AppProvider({ children }) {
           version: prevRoot.version,
           updatedAt: prevRoot.updatedAt,
           settings: prevRoot.settings,
-          ...extractSharedSlice(prevYearSlice),
           ...(prevYearSlice.personal?.[pid] || createEmptyPersonalSlice()),
         };
         const nextFlat = typeof updater === 'function' ? updater(currentFlat) : updater;
-        const nextShared = extractSharedSlice(nextFlat);
         const nextPersonal = extractPersonalSlice(nextFlat);
 
         const nextRoot = {
@@ -406,7 +401,6 @@ export function AppProvider({ children }) {
           years: {
             ...prevRoot.years,
             [yr]: {
-              ...nextShared,
               personal: {
                 ...prevYearSlice.personal,
                 [pid]: nextPersonal,

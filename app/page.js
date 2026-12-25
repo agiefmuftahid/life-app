@@ -9,7 +9,6 @@ import SyncBadge from '@/components/layout/SyncBadge';
 import YearSwitcher from '@/components/layout/YearSwitcher';
 import ProfileSwitcher from '@/components/layout/ProfileSwitcher';
 import MobileQuickMenu from '@/components/layout/MobileQuickMenu';
-import { PERSONAL_MODULES } from '@/lib/defaultData';
 import QuickAddModal from '@/components/common/QuickAddModal';
 import PhotoLightbox from '@/components/common/PhotoLightbox';
 import PasscodeGate from '@/components/common/PasscodeGate';
@@ -46,7 +45,7 @@ const MODULE_MAP = {
 };
 
 export default function LifeAppShell() {
-  const { activeModule, activeYear, activeProfile, activeProfileId, hydrated } = useApp();
+  const { activeModule, activeYear, activeProfileId, hydrated } = useApp();
 
   // Register lightweight PWA Service Worker
   useEffect(() => {
@@ -57,7 +56,6 @@ export default function LifeAppShell() {
 
   const meta = getModuleMeta(activeModule);
   const ActiveComponent = MODULE_MAP[activeModule] || HomeModule;
-  const isPersonalModule = PERSONAL_MODULES.includes(activeModule);
 
   return (
     <div className="h-screen w-full flex overflow-hidden bg-[#FAF9F6] text-[#2B2A29]">
@@ -73,11 +71,6 @@ export default function LifeAppShell() {
               <h1 className="text-base sm:text-lg font-bold tracking-tight text-[#2B2A29] truncate">
                 {meta.label}
               </h1>
-              {isPersonalModule && (
-                <span className="hidden sm:inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold shrink-0 bg-[#D96B43]/10 text-[#C25A34]">
-                  Personal • {activeProfile?.name}
-                </span>
-              )}
             </div>
 
             {/* Mobile: 1 ikon Drive + 1 pill gabungan "Agief · 2026 ▾" */}

@@ -167,7 +167,7 @@ export default function TodoModule() {
       </InsightsAndChartRow>
 
       <div className="flex flex-col md:flex-row gap-3 md:items-center justify-between">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="grid grid-cols-4 sm:flex gap-1.5">
           {[
             { key: 'all', label: 'Semua' },
             { key: 'today', label: 'Hari Ini' },
@@ -178,7 +178,7 @@ export default function TodoModule() {
               key={f.key}
               type="button"
               onClick={() => setDayFilter(f.key)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold border whitespace-nowrap text-center transition ${
                 dayFilter === f.key
                   ? 'bg-[#4E7A65] text-white border-[#4E7A65]'
                   : 'bg-[#FFFFFF] text-[#6E6A65] border-[#E8E5DF] hover:text-[#2B2A29]'
@@ -187,16 +187,6 @@ export default function TodoModule() {
               {f.label}
             </button>
           ))}
-          {doneCount > 0 && (
-            <button
-              type="button"
-              onClick={clearDoneTodos}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold border border-[#E8E5DF] bg-[#FAF9F6] text-[#6E6A65] hover:border-[#C84B31]/40 hover:text-[#C84B31] transition"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>Bersihkan Selesai ({doneCount})</span>
-            </button>
-          )}
         </div>
 
         <div className="flex items-center gap-3 flex-1">
@@ -206,13 +196,26 @@ export default function TodoModule() {
           <button
             type="button"
             onClick={openAdd}
-            className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[#4E7A65] hover:bg-[#3F6553] text-white font-semibold text-xs sm:text-sm py-2 px-3.5 shadow-sm transition"
+            className="shrink-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#4E7A65] hover:bg-[#3F6553] text-white font-semibold text-xs sm:text-sm py-2 px-3.5 shadow-sm transition"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 shrink-0" />
             <span>Tambah Tugas</span>
           </button>
         </div>
       </div>
+
+      {doneCount > 0 && (
+        <div className="flex items-center justify-end -mt-2">
+          <button
+            type="button"
+            onClick={clearDoneTodos}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-[#6E6A65] hover:text-[#C84B31] transition"
+          >
+            <Trash2 className="h-3.5 w-3.5 shrink-0" />
+            <span>Bersihkan Selesai ({doneCount})</span>
+          </button>
+        </div>
+      )}
 
       {/* Daftar Tugas per Hari */}
       <div className="space-y-4">
