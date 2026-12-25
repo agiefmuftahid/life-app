@@ -36,6 +36,9 @@ h3 {
 }
 
 /* iPhone / iPad safe-area support */
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
 .pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }

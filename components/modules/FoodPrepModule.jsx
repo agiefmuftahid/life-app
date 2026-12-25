@@ -45,13 +45,18 @@ export default function FoodPrepModule() {
   const [groceryName, setGroceryName] = useState('');
   const [groceryTags, setGroceryTags] = useState([]);
 
-  // Catat Belanja ke Finance modal
+  // Catat Belanja ke Finance modal (Gabung vs Pisah per item)
   const [finModalOpen, setFinModalOpen] = useState(false);
+  const [finMode, setFinMode] = useState('merge'); // 'merge' | 'split'
   const [finTitle, setFinTitle] = useState('');
   const [finAmount, setFinAmount] = useState(0);
+  const [finSplitItems, setFinSplitItems] = useState([]); // [{ id, name, amount }]
   const [finCat, setFinCat] = useState(data.finance?.categories?.[0]?.id || 'cat_dapur');
   const [finWallet, setFinWallet] = useState(data.finance?.wallets?.[0]?.id || 'w1');
   const [finSavedMsg, setFinSavedMsg] = useState('');
+
+  // Detail modal resep (untuk 2-kolom marketplace card)
+  const [detailRecipe, setDetailRecipe] = useState(null);
 
   const food = useMemo(() => data.food || { planner: [], recipes: [], groceries: [] }, [data.food]);
 
@@ -141,21 +146,63 @@ export default function FoodPrepModule() {
     const checked = (food.groceries || []).filter((g) => g.checked);
     const list = checked.length > 0 ? checked : food.groceries || [];
     const summary = list.slice(0, 3).map((g) => g.name).join(', ');
+    const defaultWalId = data.finance?.wallets?.[0]?.id || '';
+    setFinMode('merge');
     setFinTitle(summary ? `Belanja Dapur: ${summary}${list.length > 3 ? '...' : ''}` : 'Belanja Dapur');
     setFinAmount(0);
+    setFinSplitItems(list.map((g) => ({ id: g.id, name: g.name, amount: 0, walletId: defaultWalId })));
     setFinCat(data.finance?.categories?.[0]?.id || '');
-    setFinWallet(data.finance?.wallets?.[0]?.id || '');
+    setFinWallet(defaultWalId);
     setFinModalOpen(true);
   };
 
   const handleSaveToFinance = (e) => {
     e.preventDefault();
-    const cleanAmt = Number(finAmount) || 0;
-    if (!finTitle.trim() || cleanAmt <= 0) return;
     const cats = data.finance?.categories || [];
     const wals = data.finance?.wallets || [];
     const validCat = cats.some((c) => c.id === finCat) ? finCat : cats[0]?.id || '';
     const validWal = wals.some((w) => w.id === finWallet) ? finWallet : wals[0]?.id || '';
+
+    if (finMode === 'split' && finSplitItems.length > 1) {
+      const validRows = finSplitItems.filter((item) => (Number(item.amount) || 0) > 0);
+      if (validRows.length === 0) return;
+
+      const deductByWallet = {};
+      const newTxs = validRows.map((item) => {
+        const wId = wals.some((w) => w.id === item.walletId) ? item.walletId : validWal;
+        const amt = Number(item.amount) || 0;
+        deductByWallet[wId] = (deductByWallet[wId] || 0) + amt;
+        return {
+          id: generateId('tx'),
+          date: getTodayISO(),
+          type: 'expense',
+          title: item.name,
+          amount: amt,
+          categoryId: validCat,
+          walletId: wId,
+          note: 'Dari Daftar Belanja Food Prep',
+          photoId: null,
+        };
+      });
+      updateData((prev) => ({
+        ...prev,
+        finance: {
+          ...prev.finance,
+          wallets: prev.finance.wallets.map((w) =>
+            deductByWallet[w.id]
+              ? { ...w, balance: (Number(w.balance) || 0) - deductByWallet[w.id] }
+              : w
+          ),
+          transactions: [...newTxs, ...(prev.finance.transactions || [])],
+        },
+      }));
+      setFinModalOpen(false);
+      showToast(`${validRows.length} item belanja dicatat terpisah ke Finance`);
+      return;
+    }
+
+    const cleanAmt = Number(finAmount) || 0;
+    if (!finTitle.trim() || cleanAmt <= 0) return;
 
     updateData((prev) => ({
       ...prev,
@@ -182,6 +229,7 @@ export default function FoodPrepModule() {
     }));
     setFinModalOpen(false);
     setFinSavedMsg('Belanja berhasil dicatat ke Finance!');
+    showToast('Belanja dicatat ke Finance');
     setTimeout(() => setFinSavedMsg(''), 3500);
   };
 
@@ -344,6 +392,14 @@ export default function FoodPrepModule() {
         ]}
       />
 
+      <InsightsAndChartRow moduleKey="food" moduleName="Food Prep">
+        <ChartCard title="Status Daftar Belanja" subtitle="Sudah dibeli vs belum" heightClass="h-40">
+          <div className="h-full flex items-center justify-center">
+            <Doughnut data={chartData} options={DOUGHNUT_CHART_OPTIONS} />
+          </div>
+        </ChartCard>
+      </InsightsAndChartRow>
+
       <div className="flex items-center gap-3">
         <div className="flex-1">
           <SearchBar value={search} onChange={setSearch} placeholder="Cari menu, resep, belanja..." />
@@ -357,14 +413,6 @@ export default function FoodPrepModule() {
           <span>{addBtnLabel}</span>
         </button>
       </div>
-
-      <InsightsAndChartRow moduleKey="food" moduleName="Food Prep">
-        <ChartCard title="Status Daftar Belanja" subtitle="Sudah dibeli vs belum" heightClass="h-40">
-          <div className="h-full flex items-center justify-center">
-            <Doughnut data={chartData} options={DOUGHNUT_CHART_OPTIONS} />
-          </div>
-        </ChartCard>
-      </InsightsAndChartRow>
 
       <div className="space-y-4">
           {subTab === 'planner' && (
@@ -412,52 +460,63 @@ export default function FoodPrepModule() {
           )}
 
           {subTab === 'recipes' && (
-            <div className="space-y-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
               {(food.recipes || [])
                 .filter((r) => !search || `${r.title} ${r.category || ''} ${normalizeTags(r).join(' ')}`.toLowerCase().includes(search.toLowerCase()))
                 .map((r) => (
-                  <div key={r.id} className="rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 flex gap-4 justify-between">
-                    <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <UtensilsCrossed className="h-4 w-4 text-[#4E7A65]" />
-                        <h4 className="font-bold text-sm text-[#2B2A29]">{r.title}</h4>
-                        <span className="text-[11px] px-2 py-0.5 rounded-md bg-[#FAF9F6] border border-[#E8E5DF] text-[#6E6A65]">
-                          {r.category}
-                        </span>
-                        <TagBadges item={r} />
-                      </div>
-                      {r.ingredients && <p className="text-xs text-[#6E6A65]">Bahan: {r.ingredients}</p>}
-                      {Array.isArray(r.stepsList) && r.stepsList.length > 0 ? (
-                        <ol className="space-y-1.5 pt-1">
-                          {r.stepsList.map((st, idx) => (
-                            <li key={idx} className="flex items-start gap-2 text-xs text-[#2B2A29]">
-                              <span className="h-5 w-5 rounded-full bg-[#4E7A65]/10 text-[#3F6553] font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
-                                {idx + 1}
-                              </span>
-                              <span className="leading-relaxed">{st}</span>
-                            </li>
-                          ))}
-                        </ol>
+                  <div
+                    key={r.id}
+                    onClick={() => setDetailRecipe(r)}
+                    className="group cursor-pointer rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] shadow-sm hover:border-[#4E7A65]/50 transition overflow-hidden flex flex-col"
+                  >
+                    {/* Cover Image / Placeholder ala Marketplace */}
+                    <div className="relative w-full aspect-[4/3] bg-[#FAF9F6] border-b border-[#E8E5DF] overflow-hidden flex items-center justify-center">
+                      {r.photoId ? (
+                        <PhotoThumb photoId={r.photoId} className="w-full h-full rounded-none border-0" />
                       ) : (
-                        r.steps && <p className="text-xs text-[#2B2A29] whitespace-pre-line leading-relaxed">{r.steps}</p>
+                        <UtensilsCrossed className="h-7 w-7 text-[#4E7A65]/35" />
                       )}
+                      <div
+                        className="absolute top-1.5 right-1.5 flex items-center gap-1"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => openEditRecipe(r)}
+                          className="p-1.5 rounded-lg bg-white/90 backdrop-blur border border-[#E8E5DF] text-[#6E6A65] hover:text-[#4E7A65] shadow-sm"
+                          title="Edit resep"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteItem('recipes', r.id)}
+                          className="p-1.5 rounded-lg bg-white/90 backdrop-blur border border-[#E8E5DF] text-[#6E6A65] hover:text-[#C84B31] shadow-sm"
+                          title="Hapus resep"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-start gap-1.5">
-                      <PhotoThumb photoId={r.photoId} className="h-16 w-16" />
-                      <button
-                        type="button"
-                        onClick={() => openEditRecipe(r)}
-                        className="p-1.5 text-[#6E6A65] hover:text-[#4E7A65]"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteItem('recipes', r.id)}
-                        className="p-1.5 text-[#6E6A65] hover:text-[#C84B31]"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+
+                    {/* Info Kartu Ringkas */}
+                    <div className="p-3 space-y-1.5 flex-1 flex flex-col justify-between">
+                      <div className="space-y-1">
+                        <h4 className="font-bold text-xs sm:text-sm text-[#2B2A29] line-clamp-2 leading-snug">
+                          {r.title}
+                        </h4>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#FAF9F6] border border-[#E8E5DF] text-[#6E6A65] truncate max-w-full">
+                            {r.category}
+                          </span>
+                          <TagBadges item={r} />
+                        </div>
+                      </div>
+                      {r.ingredients && (
+                        <p className="text-[11px] text-[#6E6A65] line-clamp-2 leading-relaxed pt-0.5">
+                          {r.ingredients}
+                        </p>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -728,29 +787,155 @@ export default function FoodPrepModule() {
         )}
       </FormModal>
 
+      {/* Modal Detail Resep (saat kartu resep diklik) */}
+      <FormModal
+        open={Boolean(detailRecipe)}
+        onClose={() => setDetailRecipe(null)}
+        title={detailRecipe?.title || 'Detail Resep'}
+        maxWidth="max-w-md"
+      >
+        {detailRecipe && (
+          <div className="space-y-4">
+            {detailRecipe.photoId && (
+              <PhotoThumb photoId={detailRecipe.photoId} className="w-full h-52 rounded-2xl" />
+            )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#FAF9F6] border border-[#E8E5DF] text-[#6E6A65]">
+                {detailRecipe.category}
+              </span>
+              <TagBadges item={detailRecipe} />
+            </div>
+            {detailRecipe.ingredients && (
+              <div className="rounded-2xl bg-[#FAF9F6] border border-[#E8E5DF] p-3.5 space-y-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#6E6A65]">Bahan-Bahan</p>
+                <p className="text-sm text-[#2B2A29] leading-relaxed">{detailRecipe.ingredients}</p>
+              </div>
+            )}
+            {(Array.isArray(detailRecipe.stepsList) && detailRecipe.stepsList.length > 0) || detailRecipe.steps ? (
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#6E6A65]">Cara Memasak</p>
+                {Array.isArray(detailRecipe.stepsList) && detailRecipe.stepsList.length > 0 ? (
+                  <ol className="space-y-2">
+                    {detailRecipe.stepsList.map((st, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5 text-sm text-[#2B2A29]">
+                        <span className="h-6 w-6 rounded-full bg-[#4E7A65]/10 text-[#3F6553] font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                          {idx + 1}
+                        </span>
+                        <span className="leading-relaxed">{st}</span>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="text-sm text-[#2B2A29] whitespace-pre-line leading-relaxed">{detailRecipe.steps}</p>
+                )}
+              </div>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                const target = detailRecipe;
+                setDetailRecipe(null);
+                openEditRecipe(target);
+              }}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#4E7A65] hover:bg-[#3F6553] text-white text-sm font-semibold py-2.5 transition"
+            >
+              <Pencil className="h-4 w-4" />
+              <span>Edit Resep</span>
+            </button>
+          </div>
+        )}
+      </FormModal>
+
       <FormModal
         open={finModalOpen}
         onClose={() => setFinModalOpen(false)}
         title="Catat Belanja ke Finance"
-        subtitle="Otomatis masuk ke pengeluaran hari ini & memotong saldo dompet"
         maxWidth="max-w-md"
       >
-        <form onSubmit={handleSaveToFinance} className="space-y-3">
-          <div>
-            <label className="block text-xs font-medium text-[#6E6A65] mb-1">Keterangan Belanja</label>
-            <input
-              type="text"
-              required
-              value={finTitle}
-              onChange={(e) => setFinTitle(e.target.value)}
-              className="w-full rounded-xl border border-[#E8E5DF] px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-[#6E6A65] mb-1">Total Nominal</label>
-            <RupiahInput value={finAmount} onChange={setFinAmount} required />
-          </div>
-          <div className="grid grid-cols-2 gap-2.5">
+        <form onSubmit={handleSaveToFinance} className="space-y-3.5">
+          {finSplitItems.length > 1 && (
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#FAF9F6] border border-[#E8E5DF] p-1">
+              <button
+                type="button"
+                onClick={() => setFinMode('merge')}
+                className={`py-1.5 rounded-lg text-xs font-semibold transition ${
+                  finMode === 'merge' ? 'bg-[#FFFFFF] text-[#4E7A65] shadow-sm' : 'text-[#6E6A65]'
+                }`}
+              >
+                Gabung 1 Transaksi
+              </button>
+              <button
+                type="button"
+                onClick={() => setFinMode('split')}
+                className={`py-1.5 rounded-lg text-xs font-semibold transition ${
+                  finMode === 'split' ? 'bg-[#FFFFFF] text-[#4E7A65] shadow-sm' : 'text-[#6E6A65]'
+                }`}
+              >
+                Pisah Per Item ({finSplitItems.length})
+              </button>
+            </div>
+          )}
+
+          {finMode === 'split' && finSplitItems.length > 1 ? (
+            <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+              {finSplitItems.map((item, idx) => (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-[#E8E5DF] bg-[#FAF9F6] p-2.5 space-y-2"
+                >
+                  <p className="text-xs font-bold text-[#2B2A29] truncate" title={item.name}>
+                    {item.name}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <RupiahInput
+                      value={item.amount}
+                      onChange={(val) =>
+                        setFinSplitItems((prev) =>
+                          prev.map((x, i) => (i === idx ? { ...x, amount: val } : x))
+                        )
+                      }
+                      placeholder="Rp 0"
+                    />
+                    <select
+                      value={item.walletId}
+                      onChange={(e) =>
+                        setFinSplitItems((prev) =>
+                          prev.map((x, i) => (i === idx ? { ...x, walletId: e.target.value } : x))
+                        )
+                      }
+                      className="rounded-xl border border-[#E8E5DF] bg-[#FFFFFF] px-2.5 py-2 text-xs"
+                    >
+                      {(data.finance?.wallets || []).map((w) => (
+                        <option key={w.id} value={w.id}>{w.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              ))}
+              <p className="text-[11px] text-[#6E6A65]">
+                Item dengan nominal Rp 0 akan dilewati.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div>
+                <label className="block text-xs font-medium text-[#6E6A65] mb-1">Keterangan Belanja</label>
+                <input
+                  type="text"
+                  required
+                  value={finTitle}
+                  onChange={(e) => setFinTitle(e.target.value)}
+                  className="w-full rounded-xl border border-[#E8E5DF] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#6E6A65] mb-1">Total Nominal</label>
+                <RupiahInput value={finAmount} onChange={setFinAmount} required />
+              </div>
+            </>
+          )}
+
+          <div className={`grid ${finMode === 'split' && finSplitItems.length > 1 ? 'grid-cols-1' : 'grid-cols-2'} gap-2.5`}>
             <div>
               <label className="block text-xs font-medium text-[#6E6A65] mb-1">Pos Anggaran</label>
               <select
@@ -763,24 +948,28 @@ export default function FoodPrepModule() {
                 ))}
               </select>
             </div>
-            <div>
-              <label className="block text-xs font-medium text-[#6E6A65] mb-1">Dompet</label>
-              <select
-                value={finWallet}
-                onChange={(e) => setFinWallet(e.target.value)}
-                className="w-full rounded-xl border border-[#E8E5DF] bg-[#FFFFFF] px-2.5 py-2 text-sm"
-              >
-                {(data.finance?.wallets || []).map((w) => (
-                  <option key={w.id} value={w.id}>{w.name}</option>
-                ))}
-              </select>
-            </div>
+            {!(finMode === 'split' && finSplitItems.length > 1) && (
+              <div>
+                <label className="block text-xs font-medium text-[#6E6A65] mb-1">Dompet</label>
+                <select
+                  value={finWallet}
+                  onChange={(e) => setFinWallet(e.target.value)}
+                  className="w-full rounded-xl border border-[#E8E5DF] bg-[#FFFFFF] px-2.5 py-2 text-sm"
+                >
+                  {(data.finance?.wallets || []).map((w) => (
+                    <option key={w.id} value={w.id}>{w.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
           <button
             type="submit"
             className="w-full rounded-xl bg-[#D96B43] hover:bg-[#C25A34] text-white text-sm font-semibold py-2.5"
           >
-            Simpan ke Finance
+            {finMode === 'split' && finSplitItems.length > 1
+              ? 'Simpan Per Item ke Finance'
+              : 'Simpan ke Finance'}
           </button>
         </form>
       </FormModal>

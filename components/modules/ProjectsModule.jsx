@@ -170,6 +170,12 @@ export default function ProjectsModule() {
 
   return (
     <div className="space-y-5">
+      <InsightsAndChartRow moduleKey="projects" moduleName="Projects">
+        <ChartCard title="Progres Proyek (%)" subtitle="Berdasarkan checklist sub-task" heightClass="h-40">
+          <Bar data={chartData} options={BASE_CHART_OPTIONS} />
+        </ChartCard>
+      </InsightsAndChartRow>
+
       <div className="flex items-center gap-3">
         <div className="flex-1">
           <SearchBar value={search} onChange={setSearch} placeholder="Cari proyek..." />
@@ -184,12 +190,6 @@ export default function ProjectsModule() {
         </button>
       </div>
 
-      <InsightsAndChartRow moduleKey="projects" moduleName="Projects">
-        <ChartCard title="Progres Proyek (%)" subtitle="Berdasarkan checklist sub-task" heightClass="h-40">
-          <Bar data={chartData} options={BASE_CHART_OPTIONS} />
-        </ChartCard>
-      </InsightsAndChartRow>
-
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {filtered.map((p) => {
             const total = p.subtasks?.length || 0;
@@ -197,144 +197,171 @@ export default function ProjectsModule() {
             const pct = total > 0 ? Math.round((done / total) * 100) : 0;
 
             return (
-              <div key={p.id} className="rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 space-y-3">
-                <div className="flex justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <FolderKanban className="h-4 w-4 text-indigo-500" />
-                      <h4 className="text-sm font-bold text-[#2B2A29]">{p.title}</h4>
-                      <span className="text-[11px] px-2 py-0.5 rounded bg-[#FAF9F6] border border-[#E8E5DF] text-[#6E6A65]">
-                        {p.status}
-                      </span>
+              <div key={p.id} className="rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] shadow-sm overflow-hidden flex flex-col">
+                {p.photoId && (
+                  <div className="relative w-full h-36 bg-[#FAF9F6] border-b border-[#E8E5DF] overflow-hidden">
+                    <PhotoThumb photoId={p.photoId} className="w-full h-full rounded-none border-0" />
+                    <div className="absolute top-2 right-2 flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(p)}
+                        className="p-1.5 rounded-lg bg-white/90 border border-[#E8E5DF] text-[#6E6A65] hover:text-[#4E7A65] shadow-sm"
+                        title="Edit proyek"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteProject(p.id)}
+                        className="p-1.5 rounded-lg bg-white/90 border border-[#E8E5DF] text-[#6E6A65] hover:text-[#C84B31] shadow-sm"
+                        title="Hapus proyek"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
-                    <p className="text-xs text-[#6E6A65]">
-                      Deadline: {formatDateID(p.deadline, { fullMonth: true })} • {pct}% selesai
-                    </p>
                   </div>
-                  <div className="flex items-start gap-1.5">
-                    <PhotoThumb photoId={p.photoId} className="h-14 w-14" />
-                    <button
-                      type="button"
-                      onClick={() => openEdit(p)}
-                      className="p-1 text-[#6E6A65] hover:text-[#4E7A65]"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteProject(p.id)}
-                      className="p-1 text-[#6E6A65] hover:text-[#C84B31]"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                )}
+
+                <div className="p-4 space-y-3 flex-1 flex flex-col">
+                  <div className="flex justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <FolderKanban className="h-4 w-4 text-indigo-500 shrink-0" />
+                        <h4 className="text-sm font-bold text-[#2B2A29]">{p.title}</h4>
+                        <span className="text-[11px] px-2 py-0.5 rounded bg-[#FAF9F6] border border-[#E8E5DF] text-[#6E6A65]">
+                          {p.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#6E6A65]">
+                        Deadline: {formatDateID(p.deadline, { fullMonth: true })} • {pct}% selesai
+                      </p>
+                    </div>
+                    {!p.photoId && (
+                      <div className="flex items-start gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(p)}
+                          className="p-1 text-[#6E6A65] hover:text-[#4E7A65]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteProject(p.id)}
+                          className="p-1 text-[#6E6A65] hover:text-[#C84B31]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    )}
                   </div>
-                </div>
 
-                <div className="h-2 rounded-full bg-[#FAF9F6] border border-[#E8E5DF] overflow-hidden">
-                  <div className="h-full bg-[#4E7A65] rounded-full transition-all" style={{ width: `${pct}%` }} />
-                </div>
+                  <div className="h-2 rounded-full bg-[#FAF9F6] border border-[#E8E5DF] overflow-hidden">
+                    <div className="h-full bg-[#4E7A65] rounded-full transition-all" style={{ width: `${pct}%` }} />
+                  </div>
 
-                <div className="space-y-1.5">
-                  {(p.subtasks || []).map((s) => {
-                    const isEditingThis = editingSub?.projectId === p.id && editingSub?.subId === s.id;
-                    return (
-                      <div key={s.id} className="flex items-center justify-between gap-2 py-0.5">
-                        {isEditingThis ? (
-                          <div className="flex items-center gap-1.5 flex-1">
-                            <input
-                              type="text"
-                              autoFocus
-                              value={editingSub.title}
-                              onChange={(e) => setEditingSub((prev) => ({ ...prev, title: e.target.value }))}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  saveEditSubtask();
-                                } else if (e.key === 'Escape') {
-                                  setEditingSub(null);
-                                }
-                              }}
-                              className="flex-1 rounded-lg border border-[#4E7A65] px-2 py-1 text-xs focus:outline-none"
-                            />
-                            <button
-                              type="button"
-                              onClick={saveEditSubtask}
-                              className="p-1 rounded-lg bg-[#4E7A65] text-white"
-                              title="Simpan"
-                            >
-                              <Check className="h-3 w-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingSub(null)}
-                              className="p-1 rounded-lg border border-[#E8E5DF] text-[#6E6A65]"
-                              title="Batal"
-                            >
-                              <X className="h-3 w-3" />
-                            </button>
-                          </div>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => toggleSubtask(p.id, s.id)}
-                              className="flex items-center gap-2 text-left text-xs flex-1 min-w-0"
-                            >
-                              {s.done ? (
-                                <CheckSquare className="h-4 w-4 text-[#4E7A65] shrink-0" />
-                              ) : (
-                                <Square className="h-4 w-4 text-[#6E6A65] shrink-0" />
-                              )}
-                              <span className={`truncate ${s.done ? 'line-through text-[#6E6A65]' : 'text-[#2B2A29]'}`}>
-                                {s.title}
-                              </span>
-                            </button>
-                            <div className="flex items-center gap-0.5 shrink-0">
+                  <div className="space-y-1.5">
+                    {(p.subtasks || []).map((s) => {
+                      const isEditingThis = editingSub?.projectId === p.id && editingSub?.subId === s.id;
+                      return (
+                        <div key={s.id} className="flex items-center justify-between gap-2 py-0.5">
+                          {isEditingThis ? (
+                            <div className="flex items-center gap-1.5 flex-1">
+                              <input
+                                type="text"
+                                autoFocus
+                                value={editingSub.title}
+                                onChange={(e) => setEditingSub((prev) => ({ ...prev, title: e.target.value }))}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    saveEditSubtask();
+                                  } else if (e.key === 'Escape') {
+                                    setEditingSub(null);
+                                  }
+                                }}
+                                className="flex-1 rounded-lg border border-[#4E7A65] px-2 py-1 text-xs focus:outline-none"
+                              />
                               <button
                                 type="button"
-                                onClick={() => setEditingSub({ projectId: p.id, subId: s.id, title: s.title })}
-                                title="Edit sub-task"
-                                className="p-1 text-[#6E6A65] hover:text-[#4E7A65]"
+                                onClick={saveEditSubtask}
+                                className="p-1 rounded-lg bg-[#4E7A65] text-white"
+                                title="Simpan"
                               >
-                                <Pencil className="h-3 w-3" />
+                                <Check className="h-3 w-3" />
                               </button>
                               <button
                                 type="button"
-                                onClick={() => deleteSubtask(p.id, s.id)}
-                                title="Hapus sub-task"
-                                className="p-1 text-[#6E6A65] hover:text-[#C84B31]"
+                                onClick={() => setEditingSub(null)}
+                                className="p-1 rounded-lg border border-[#E8E5DF] text-[#6E6A65]"
+                                title="Batal"
                               >
-                                <Trash2 className="h-3 w-3" />
+                                <X className="h-3 w-3" />
                               </button>
                             </div>
-                          </>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => toggleSubtask(p.id, s.id)}
+                                className="flex items-center gap-2 text-left text-xs flex-1 min-w-0"
+                              >
+                                {s.done ? (
+                                  <CheckSquare className="h-4 w-4 text-[#4E7A65] shrink-0" />
+                                ) : (
+                                  <Square className="h-4 w-4 text-[#6E6A65] shrink-0" />
+                                )}
+                                <span className={`truncate ${s.done ? 'line-through text-[#6E6A65]' : 'text-[#2B2A29]'}`}>
+                                  {s.title}
+                                </span>
+                              </button>
+                              <div className="flex items-center gap-0.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingSub({ projectId: p.id, subId: s.id, title: s.title })}
+                                  title="Edit sub-task"
+                                  className="p-1 text-[#6E6A65] hover:text-[#4E7A65]"
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteSubtask(p.id, s.id)}
+                                  title="Hapus sub-task"
+                                  className="p-1 text-[#6E6A65] hover:text-[#C84B31]"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
 
-                <div className="flex gap-1.5 pt-1">
-                  <input
-                    type="text"
-                    value={subInputs[p.id] || ''}
-                    onChange={(e) => setSubInputs((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        addSubtask(p.id);
-                      }
-                    }}
-                    placeholder="Tambah sub-task..."
-                    className="flex-1 rounded-xl border border-[#E8E5DF] px-2.5 py-1.5 text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => addSubtask(p.id)}
-                    className="rounded-xl bg-[#4E7A65] hover:bg-[#3F6553] text-white px-3 text-xs font-semibold"
-                  >
-                    + Sub
-                  </button>
+                  <div className="flex gap-1.5 pt-1 mt-auto">
+                    <input
+                      type="text"
+                      value={subInputs[p.id] || ''}
+                      onChange={(e) => setSubInputs((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addSubtask(p.id);
+                        }
+                      }}
+                      placeholder="Tambah sub-task..."
+                      className="flex-1 rounded-xl border border-[#E8E5DF] px-2.5 py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => addSubtask(p.id)}
+                      className="rounded-xl bg-[#4E7A65] hover:bg-[#3F6553] text-white px-3 text-xs font-semibold"
+                    >
+                      + Sub
+                    </button>
+                  </div>
                 </div>
               </div>
             );

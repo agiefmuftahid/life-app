@@ -20,6 +20,7 @@ export default function NotesModule() {
   const [tagFilter, setTagFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [detailNote, setDetailNote] = useState(null);
 
   const [title, setTitle] = useState('');
   const [tags, setTags] = useState(['Rumah']);
@@ -127,6 +128,12 @@ export default function NotesModule() {
 
   return (
     <div className="space-y-5">
+      <InsightsAndChartRow moduleKey="notes" moduleName="Notes">
+        <ChartCard title="Catatan per Tag" subtitle="Distribusi topik catatan" heightClass="h-40">
+          <Bar data={chartData} options={BASE_CHART_OPTIONS} />
+        </ChartCard>
+      </InsightsAndChartRow>
+
       <div className="flex flex-col md:flex-row gap-3 md:items-center justify-between">
         <div className="flex flex-wrap gap-1.5">
           <button
@@ -167,50 +174,112 @@ export default function NotesModule() {
         </div>
       </div>
 
-      <InsightsAndChartRow moduleKey="notes" moduleName="Notes">
-        <ChartCard title="Catatan per Tag" subtitle="Distribusi topik catatan" heightClass="h-40">
-          <Bar data={chartData} options={BASE_CHART_OPTIONS} />
-        </ChartCard>
-      </InsightsAndChartRow>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filtered.map((n) => (
-            <div key={n.id} className="rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 flex flex-col justify-between gap-3">
-              <div className="space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <StickyNote className="h-4 w-4 text-[#4E7A65] shrink-0" />
-                    <h4 className="text-sm font-bold text-[#2B2A29]">{n.title}</h4>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(n)}
-                      className="text-[#6E6A65] hover:text-[#4E7A65]"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteNote(n.id)}
-                      className="text-[#6E6A65] hover:text-[#C84B31]"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-                <p className="text-xs text-[#2B2A29] whitespace-pre-line leading-relaxed">{n.content}</p>
-                <PhotoThumb photoId={n.photoId} className="h-20 w-20" />
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+        {filtered.map((n) => (
+          <div
+            key={n.id}
+            onClick={() => setDetailNote(n)}
+            className="group cursor-pointer rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] shadow-sm hover:border-[#4E7A65]/50 transition overflow-hidden flex flex-col"
+          >
+            <div className="relative w-full aspect-[4/3] bg-[#FAF9F6] border-b border-[#E8E5DF] overflow-hidden flex items-center justify-center">
+              {n.photoId ? (
+                <PhotoThumb photoId={n.photoId} className="w-full h-full rounded-none border-0" />
+              ) : (
+                <StickyNote className="h-7 w-7 text-[#4E7A65]/35" />
+              )}
+              <div
+                className="absolute top-1.5 right-1.5 flex items-center gap-1"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  onClick={() => openEdit(n)}
+                  className="p-1.5 rounded-lg bg-white/90 border border-[#E8E5DF] text-[#6E6A65] hover:text-[#4E7A65] shadow-sm"
+                  title="Edit catatan"
+                >
+                  <Pencil className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deleteNote(n.id)}
+                  className="p-1.5 rounded-lg bg-white/90 border border-[#E8E5DF] text-[#6E6A65] hover:text-[#C84B31] shadow-sm"
+                  title="Hapus catatan"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E8E5DF] text-[11px] text-[#6E6A65]">
-                <div className="flex flex-wrap items-center gap-1">
-                  <TagBadges item={n} />
-                </div>
-                <span>{formatDateID(n.createdAt)}</span>
+              <span className="absolute bottom-1.5 left-1.5 rounded-md bg-white/90 border border-[#E8E5DF] px-1.5 py-0.5 text-[10px] font-medium text-[#6E6A65]">
+                {formatDateID(n.createdAt)}
+              </span>
+            </div>
+
+            <div className="p-3 space-y-1.5 flex-1 flex flex-col justify-between">
+              <div className="space-y-1">
+                <h4 className="text-xs sm:text-sm font-bold text-[#2B2A29] line-clamp-2 leading-snug">
+                  {n.title}
+                </h4>
+                <p className="text-[11px] text-[#6E6A65] whitespace-pre-line line-clamp-3 leading-relaxed">
+                  {n.content}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1 pt-1">
+                <TagBadges item={n} />
               </div>
             </div>
-          ))}
+          </div>
+        ))}
       </div>
+
+      {/* Modal Detail Catatan */}
+      <FormModal
+        open={Boolean(detailNote)}
+        onClose={() => setDetailNote(null)}
+        title={detailNote?.title || 'Detail Catatan'}
+        maxWidth="max-w-md"
+      >
+        {detailNote && (
+          <div className="space-y-4">
+            {detailNote.photoId && (
+              <PhotoThumb photoId={detailNote.photoId} className="w-full h-52 rounded-2xl" />
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1">
+                <TagBadges item={detailNote} />
+              </div>
+              <span className="text-xs text-[#6E6A65]">{formatDateID(detailNote.createdAt, { fullMonth: true })}</span>
+            </div>
+            <p className="text-xs sm:text-sm text-[#2B2A29] whitespace-pre-line leading-relaxed">
+              {detailNote.content}
+            </p>
+            <div className="flex items-center gap-2 pt-2 border-t border-[#E8E5DF]">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = detailNote;
+                  setDetailNote(null);
+                  openEdit(target);
+                }}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E8E5DF] bg-[#FAF9F6] hover:bg-[#F3F0EA] text-xs font-semibold text-[#2B2A29] py-2"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                <span>Edit Catatan</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const id = detailNote.id;
+                  setDetailNote(null);
+                  deleteNote(id);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C84B31]/30 bg-[#C84B31]/5 hover:bg-[#C84B31]/10 text-xs font-semibold text-[#C84B31] px-3.5 py-2"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Hapus</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </FormModal>
 
       <FormModal
         open={modalOpen}

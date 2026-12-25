@@ -21,6 +21,7 @@ export default function ExerciseModule() {
   const [logEditingId, setLogEditingId] = useState(null);
   const [targetModalOpen, setTargetModalOpen] = useState(false);
   const [targetEditingId, setTargetEditingId] = useState(null);
+  const [detailLog, setDetailLog] = useState(null);
 
   // Log form
   const [type, setType] = useState('');
@@ -275,6 +276,12 @@ export default function ExerciseModule() {
         </div>
       </div>
 
+      <InsightsAndChartRow moduleKey="exercise" moduleName="Exercise">
+        <ChartCard title="Durasi Olahraga Terakhir" subtitle="Menit per sesi" heightClass="h-40">
+          <Bar data={chartData} options={BASE_CHART_OPTIONS} />
+        </ChartCard>
+      </InsightsAndChartRow>
+
       <div className="flex items-center gap-3">
         <div className="flex-1">
           <SearchBar value={search} onChange={setSearch} placeholder="Cari log olahraga..." />
@@ -289,51 +296,123 @@ export default function ExerciseModule() {
         </button>
       </div>
 
-      <InsightsAndChartRow moduleKey="exercise" moduleName="Exercise">
-        <ChartCard title="Durasi Olahraga Terakhir" subtitle="Menit per sesi" heightClass="h-40">
-          <Bar data={chartData} options={BASE_CHART_OPTIONS} />
-        </ChartCard>
-      </InsightsAndChartRow>
-
-      <div className="space-y-2.5">
-          {filteredLogs.length === 0 ? (
-            <div className="rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-8 text-center text-sm text-[#6E6A65]">
-              Belum ada log olahraga tercatat.
-            </div>
-          ) : (
-            filteredLogs.map((l) => (
-              <div key={l.id} className="rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 flex justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Dumbbell className="h-4 w-4 text-[#4E7A65]" />
-                    <h4 className="text-sm font-bold text-[#2B2A29]">{l.type}</h4>
-                    <span className="text-xs font-semibold text-[#4E7A65]">{l.duration} menit</span>
-                    <TagBadges item={l} />
-                  </div>
-                  <p className="text-xs text-[#6E6A65]">{formatDateID(l.date, { fullMonth: true, relative: true })}</p>
-                  {l.note && <p className="text-xs text-[#2B2A29]">{l.note}</p>}
-                </div>
-                <div className="flex items-start gap-1.5">
-                  <PhotoThumb photoId={l.photoId} className="h-14 w-14" />
+      {filteredLogs.length === 0 ? (
+        <div className="rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-8 text-center text-sm text-[#6E6A65]">
+          Belum ada log olahraga tercatat.
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          {filteredLogs.map((l) => (
+            <div
+              key={l.id}
+              onClick={() => setDetailLog(l)}
+              className="group cursor-pointer rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] shadow-sm hover:border-[#4E7A65]/50 transition overflow-hidden flex flex-col"
+            >
+              <div className="relative w-full aspect-[4/3] bg-[#FAF9F6] border-b border-[#E8E5DF] overflow-hidden flex items-center justify-center">
+                {l.photoId ? (
+                  <PhotoThumb photoId={l.photoId} className="w-full h-full rounded-none border-0" />
+                ) : (
+                  <Dumbbell className="h-7 w-7 text-[#4E7A65]/35" />
+                )}
+                <div
+                  className="absolute top-1.5 right-1.5 flex items-center gap-1"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <button
                     type="button"
                     onClick={() => openEditLog(l)}
-                    className="p-1 text-[#6E6A65] hover:text-[#4E7A65]"
+                    className="p-1.5 rounded-lg bg-white/90 border border-[#E8E5DF] text-[#6E6A65] hover:text-[#4E7A65] shadow-sm"
+                    title="Edit sesi"
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <Pencil className="h-3 w-3" />
                   </button>
                   <button
                     type="button"
                     onClick={() => deleteLog(l.id)}
-                    className="p-1 text-[#6E6A65] hover:text-[#C84B31]"
+                    className="p-1.5 rounded-lg bg-white/90 border border-[#E8E5DF] text-[#6E6A65] hover:text-[#C84B31] shadow-sm"
+                    title="Hapus sesi"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3 w-3" />
                   </button>
                 </div>
+                <span className="absolute bottom-1.5 left-1.5 rounded-md bg-white/90 border border-[#E8E5DF] px-1.5 py-0.5 text-[10px] font-semibold text-[#4E7A65]">
+                  {l.duration} menit
+                </span>
               </div>
-            ))
-          )}
-      </div>
+
+              <div className="p-3 space-y-1 flex-1 flex flex-col">
+                <h4 className="text-xs sm:text-sm font-bold text-[#2B2A29] line-clamp-2 leading-snug">
+                  {l.type}
+                </h4>
+                <p className="text-[11px] text-[#6E6A65]">
+                  {formatDateID(l.date, { fullMonth: true, relative: true })}
+                </p>
+                <div className="flex flex-wrap items-center gap-1">
+                  <TagBadges item={l} />
+                </div>
+                {l.note && <p className="text-[11px] text-[#2B2A29] line-clamp-2 pt-0.5">{l.note}</p>}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Modal Detail Olahraga */}
+      <FormModal
+        open={Boolean(detailLog)}
+        onClose={() => setDetailLog(null)}
+        title={detailLog?.type || 'Detail Sesi Olahraga'}
+        maxWidth="max-w-md"
+      >
+        {detailLog && (
+          <div className="space-y-4">
+            {detailLog.photoId && (
+              <PhotoThumb photoId={detailLog.photoId} className="w-full h-52 rounded-2xl" />
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs px-2.5 py-1 rounded-lg bg-[#4E7A65]/10 text-[#3F6553] font-semibold">
+                {detailLog.duration} menit
+              </span>
+              <span className="text-xs text-[#6E6A65]">
+                {formatDateID(detailLog.date, { fullMonth: true, relative: true })}
+              </span>
+              <TagBadges item={detailLog} />
+            </div>
+            {detailLog.note && (
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#6E6A65] mb-1">Catatan</p>
+                <p className="text-xs text-[#2B2A29] leading-relaxed whitespace-pre-line">{detailLog.note}</p>
+              </div>
+            )}
+            <div className="flex items-center gap-2 pt-2 border-t border-[#E8E5DF]">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = detailLog;
+                  setDetailLog(null);
+                  openEditLog(target);
+                }}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E8E5DF] bg-[#FAF9F6] hover:bg-[#F3F0EA] text-xs font-semibold text-[#2B2A29] py-2"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                <span>Edit Sesi</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const id = detailLog.id;
+                  setDetailLog(null);
+                  deleteLog(id);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C84B31]/30 bg-[#C84B31]/5 hover:bg-[#C84B31]/10 text-xs font-semibold text-[#C84B31] px-3.5 py-2"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Hapus</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </FormModal>
 
       <FormModal
         open={logModalOpen}

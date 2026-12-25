@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  DEFAULT_BOTTOM_NAV,
   DEFAULT_PROFILES,
   createDefaultData,
   createEmptyPersonalSlice,
@@ -490,6 +491,35 @@ export function AppProvider({ children }) {
     [scheduleSync]
   );
 
+  const activeBottomNav = useMemo(() => {
+    const nav = activeProfile?.bottomNav;
+    return Array.isArray(nav) && nav.length === 3 ? nav : DEFAULT_BOTTOM_NAV;
+  }, [activeProfile]);
+
+  const updateActiveProfileBottomNav = useCallback(
+    (slots) => {
+      if (!Array.isArray(slots) || slots.length !== 3) return;
+      setRootData((prevRoot) => {
+        const prevProfs = prevRoot.settings?.profiles?.length ? prevRoot.settings.profiles : DEFAULT_PROFILES;
+        const nextProfs = prevProfs.map((p) =>
+          p.id === resolvedProfileId ? { ...p, bottomNav: [...slots] } : p
+        );
+        const nextRoot = {
+          ...prevRoot,
+          updatedAt: new Date().toISOString(),
+          settings: {
+            ...prevRoot.settings,
+            profiles: nextProfs,
+          },
+        };
+        scheduleSync(nextRoot);
+        return nextRoot;
+      });
+      showToast('Menu bawah berhasil disimpan');
+    },
+    [resolvedProfileId, scheduleSync, showToast]
+  );
+
   const updateActiveProfilePin = useCallback(
     ({ currentPin = '', newPin = '' }) => {
       const target = profiles.find((p) => p.id === resolvedProfileId);
@@ -609,9 +639,11 @@ export function AppProvider({ children }) {
               setPhotoUrls((prev) => ({ ...prev, [uploaded.id]: compressed.dataUrl }));
               return uploaded.id;
             }
+          } else {
+            showToast('Upload foto ke Drive gagal, tersimpan lokal saja', 'error');
           }
         } catch {
-          // Fallback to local cache
+          showToast('Upload foto ke Drive gagal, tersimpan lokal saja', 'error');
         }
       }
 
@@ -640,7 +672,7 @@ export function AppProvider({ children }) {
       setPhotoUrls((prev) => ({ ...prev, [localId]: compressed.dataUrl }));
       return localId;
     },
-    [driveAuth]
+    [driveAuth, showToast]
   );
 
   const resolvePhotoUrl = useCallback(
@@ -650,7 +682,7 @@ export function AppProvider({ children }) {
       if (localPhotosRef.current[photoId]) return localPhotosRef.current[photoId];
 
       if (!photoId.startsWith('localphoto_')) {
-        if (serverEnabledRef.current) {
+        if (serverDriveEnabled || serverEnabledRef.current) {
           try {
             const res = await fetch(`/api/drive/photos/${encodeURIComponent(photoId)}`, {
               headers: passcodeRef.current ? { 'x-app-passcode': passcodeRef.current } : {},
@@ -678,7 +710,7 @@ export function AppProvider({ children }) {
       }
       return null;
     },
-    [driveAuth.token, photoUrls]
+    [driveAuth.token, photoUrls, serverDriveEnabled]
   );
 
   const downloadFile = (filename, content, mime = 'application/json') => {
@@ -769,6 +801,8 @@ export function AppProvider({ children }) {
         needsProfilePick: hydrated && !passcodeLocked && !profileChosen,
         switchProfile,
         updateActiveProfilePin,
+        activeBottomNav,
+        updateActiveProfileBottomNav,
         activeModule,
         setActiveModule,
         quickAddOpen,

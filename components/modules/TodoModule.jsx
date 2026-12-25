@@ -160,6 +160,12 @@ export default function TodoModule() {
 
   return (
     <div className="space-y-5">
+      <InsightsAndChartRow moduleKey="todos" moduleName="To-Do List">
+        <ChartCard title="Progres Tugas" subtitle="Selesai vs belum selesai" heightClass="h-40">
+          <Bar data={chartData} options={BASE_CHART_OPTIONS} />
+        </ChartCard>
+      </InsightsAndChartRow>
+
       <div className="flex flex-col md:flex-row gap-3 md:items-center justify-between">
         <div className="flex flex-wrap gap-1.5">
           {[
@@ -207,12 +213,6 @@ export default function TodoModule() {
           </button>
         </div>
       </div>
-
-      <InsightsAndChartRow moduleKey="todos" moduleName="To-Do List">
-        <ChartCard title="Progres Tugas" subtitle="Selesai vs belum selesai" heightClass="h-40">
-          <Bar data={chartData} options={BASE_CHART_OPTIONS} />
-        </ChartCard>
-      </InsightsAndChartRow>
 
       {/* Daftar Tugas per Hari */}
       <div className="space-y-4">

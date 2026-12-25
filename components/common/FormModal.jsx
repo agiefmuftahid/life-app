@@ -18,7 +18,7 @@ export default function FormModal({ open, onClose, title, subtitle, children, ma
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 m-0 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] p-0 sm:p-4"
+      className="fixed inset-0 z-50 m-0 flex items-end sm:items-center justify-center bg-[#2B2A29]/45 p-0 sm:p-4"
       onClick={onClose}
     >
       <div

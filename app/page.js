@@ -66,27 +66,29 @@ export default function LifeAppShell() {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-        {/* Top Header — 1 baris ramping & lega di Mobile maupun Desktop */}
-        <header className="relative z-30 shrink-0 h-14 md:h-16 px-4 sm:px-6 border-b border-[#E8E5DF] bg-[#FFFFFF]/95 backdrop-blur flex items-center justify-between gap-2">
-          <div className="min-w-0 flex items-center gap-2">
-            <h1 className="text-base sm:text-lg font-bold tracking-tight text-[#2B2A29] truncate">
-              {meta.label}
-            </h1>
-            {isPersonalModule && (
-              <span className="hidden sm:inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold shrink-0 bg-[#D96B43]/10 text-[#C25A34]">
-                Personal • {activeProfile?.name}
-              </span>
-            )}
-          </div>
+        {/* Top Header — 1 baris ramping & aman dari notch/Dynamic Island iPhone */}
+        <header className="relative z-30 shrink-0 pt-safe border-b border-[#E8E5DF] bg-[#FFFFFF]/95 backdrop-blur">
+          <div className="h-14 md:h-16 px-4 sm:px-6 flex items-center justify-between gap-2">
+            <div className="min-w-0 flex items-center gap-2">
+              <h1 className="text-base sm:text-lg font-bold tracking-tight text-[#2B2A29] truncate">
+                {meta.label}
+              </h1>
+              {isPersonalModule && (
+                <span className="hidden sm:inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold shrink-0 bg-[#D96B43]/10 text-[#C25A34]">
+                  Personal • {activeProfile?.name}
+                </span>
+              )}
+            </div>
 
-          {/* Mobile: 1 ikon Drive + 1 pill gabungan "Agief · 2026 ▾" */}
-          <MobileQuickMenu />
+            {/* Mobile: 1 ikon Drive + 1 pill gabungan "Agief · 2026 ▾" */}
+            <MobileQuickMenu />
 
-          {/* Desktop: kontrol lengkap 1 baris */}
-          <div className="hidden md:flex items-center gap-2 shrink-0">
-            <ProfileSwitcher />
-            <YearSwitcher />
-            <SyncBadge />
+            {/* Desktop: kontrol lengkap 1 baris */}
+            <div className="hidden md:flex items-center gap-2 shrink-0">
+              <ProfileSwitcher />
+              <YearSwitcher />
+              <SyncBadge />
+            </div>
           </div>
         </header>
 

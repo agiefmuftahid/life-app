@@ -86,7 +86,7 @@ export default function SettingsModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[1px] p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B2A29]/45 p-4">
       <div className="w-full max-w-lg bg-[#FFFFFF] rounded-2xl border border-[#E8E5DF] shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#E8E5DF]">
           <h2 className="text-base font-bold text-[#2B2A29]">Pengaturan & Backup</h2>

@@ -179,6 +179,14 @@ export default function TravelModule() {
 
   return (
     <div className="space-y-5">
+      {activeTrip && (
+        <InsightsAndChartRow moduleKey="travel" moduleName="Travel">
+          <ChartCard title="Realisasi Bujet Trip" subtitle={activeTrip.destination} heightClass="h-40">
+            <Bar data={chartData} options={RUPIAH_CHART_OPTIONS} />
+          </ChartCard>
+        </InsightsAndChartRow>
+      )}
+
       {/* Selector Multi-Trip + Search + Tombol Tambah Trip */}
       <div className="flex flex-col md:flex-row gap-3 md:items-center justify-between">
         <div className="flex flex-wrap gap-2">
@@ -218,12 +226,6 @@ export default function TravelModule() {
       {/* Detail Trip Aktif */}
       {activeTrip ? (
         <div className="space-y-4">
-          <InsightsAndChartRow moduleKey="travel" moduleName="Travel">
-            <ChartCard title="Realisasi Bujet Trip" subtitle={activeTrip.destination} heightClass="h-40">
-              <Bar data={chartData} options={RUPIAH_CHART_OPTIONS} />
-            </ChartCard>
-          </InsightsAndChartRow>
-
           <div className="space-y-4">
             <div className="rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 flex flex-wrap items-center justify-between gap-3">
               <div>

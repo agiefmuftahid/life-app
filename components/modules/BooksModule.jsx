@@ -46,6 +46,7 @@ export default function BooksModule() {
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [detailBook, setDetailBook] = useState(null);
 
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
@@ -184,6 +185,14 @@ export default function BooksModule() {
 
   return (
     <div className="space-y-5">
+      <InsightsAndChartRow moduleKey="books" moduleName="Books">
+        <ChartCard title="Status Bacaan" subtitle="Ingin dibaca, sedang dibaca & selesai" heightClass="h-40">
+          <div className="h-full flex items-center justify-center">
+            <Doughnut data={chartData} options={DOUGHNUT_CHART_OPTIONS} />
+          </div>
+        </ChartCard>
+      </InsightsAndChartRow>
+
       <div className="flex items-center gap-3">
         <div className="flex-1">
           <SearchBar value={search} onChange={setSearch} placeholder="Cari judul, penulis, tag..." />
@@ -198,86 +207,147 @@ export default function BooksModule() {
         </button>
       </div>
 
-      <InsightsAndChartRow moduleKey="books" moduleName="Books">
-        <ChartCard title="Status Bacaan" subtitle="Ingin dibaca, sedang dibaca & selesai" heightClass="h-40">
-          <div className="h-full flex items-center justify-center">
-            <Doughnut data={chartData} options={DOUGHNUT_CHART_OPTIONS} />
-          </div>
-        </ChartCard>
-      </InsightsAndChartRow>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
         {filtered.map((b) => {
           const pct = b.totalPages > 0 ? Math.min(100, Math.round(((b.currentPage || 0) / b.totalPages) * 100)) : 0;
           return (
-            <div key={b.id} className="rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 flex gap-3 justify-between">
-              <PhotoThumb photoId={b.photoId} className="h-20 w-14" />
-              <div className="flex-1 min-w-0 space-y-2">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h4 className="text-sm font-bold text-[#2B2A29] truncate">{b.title}</h4>
-                    <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                      {b.author && <span className="text-xs text-[#6E6A65]">{b.author}</span>}
-                      <TagBadges item={b} />
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <select
-                      value={b.status}
-                      onChange={(e) => updateStatus(b.id, e.target.value)}
-                      className="rounded-lg border border-[#E8E5DF] bg-[#FAF9F6] px-2 py-1 text-[11px] font-semibold"
-                    >
-                      {BOOK_STATUSES.map((s) => <option key={s}>{s}</option>)}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => openEdit(b)}
-                      className="p-1 text-[#6E6A65] hover:text-[#4E7A65]"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteBook(b.id)}
-                      className="p-1 text-[#6E6A65] hover:text-[#C84B31]"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
+            <div
+              key={b.id}
+              onClick={() => setDetailBook(b)}
+              className="group cursor-pointer rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] shadow-sm hover:border-[#4E7A65]/50 transition overflow-hidden flex flex-col"
+            >
+              <div className="relative w-full aspect-[4/3] bg-[#FAF9F6] border-b border-[#E8E5DF] overflow-hidden flex items-center justify-center">
+                {b.photoId ? (
+                  <PhotoThumb photoId={b.photoId} className="w-full h-full rounded-none border-0" />
+                ) : (
+                  <BookOpen className="h-7 w-7 text-[#4E7A65]/35" />
+                )}
+                <div
+                  className="absolute top-1.5 right-1.5 flex items-center gap-1"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={() => openEdit(b)}
+                    className="p-1.5 rounded-lg bg-white/90 border border-[#E8E5DF] text-[#6E6A65] hover:text-[#4E7A65] shadow-sm"
+                    title="Edit buku"
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteBook(b.id)}
+                    className="p-1.5 rounded-lg bg-white/90 border border-[#E8E5DF] text-[#6E6A65] hover:text-[#C84B31] shadow-sm"
+                    title="Hapus buku"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
                 </div>
+                <span className="absolute bottom-1.5 left-1.5 rounded-md bg-white/90 border border-[#E8E5DF] px-1.5 py-0.5 text-[10px] font-semibold text-[#2B2A29]">
+                  {b.status}
+                </span>
+              </div>
 
-                {/* Rating Bintang */}
-                <div className="flex items-center gap-2">
-                  <StarRating value={b.rating || 0} onChange={(r) => updateRating(b.id, r)} />
-                  {b.rating > 0 && <span className="text-[11px] font-semibold text-[#6E6A65]">{b.rating}/5</span>}
-                </div>
-
+              <div className="p-3 space-y-2 flex-1 flex flex-col justify-between">
                 <div className="space-y-1">
-                  <div className="flex justify-between text-xs text-[#6E6A65]">
-                    <span>{b.currentPage || 0} / {b.totalPages} hal ({pct}%)</span>
+                  <h4 className="text-xs sm:text-sm font-bold text-[#2B2A29] line-clamp-2 leading-snug">
+                    {b.title}
+                  </h4>
+                  {b.author && <p className="text-[11px] text-[#6E6A65] truncate">{b.author}</p>}
+                  <div className="flex flex-wrap items-center gap-1">
+                    <TagBadges item={b} />
+                  </div>
+                  <div onClick={(e) => e.stopPropagation()} className="pt-0.5">
+                    <StarRating value={b.rating || 0} onChange={(r) => updateRating(b.id, r)} size="h-3.5 w-3.5" />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 pt-1" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center justify-between text-[10px] text-[#6E6A65]">
+                    <span>{b.currentPage || 0}/{b.totalPages} hal</span>
                     <button
                       type="button"
                       onClick={() => addTenPages(b.id)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#4E7A65] hover:bg-[#3F6553] text-white text-[11px] font-semibold px-2.5 py-0.5"
+                      className="rounded-md bg-[#4E7A65] hover:bg-[#3F6553] text-white text-[10px] font-semibold px-2 py-0.5"
                     >
-                      <BookOpen className="h-3 w-3" /> +10 Hal
+                      +10 Hal
                     </button>
                   </div>
-                  <div className="h-2 rounded-full bg-[#FAF9F6] border border-[#E8E5DF] overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-[#FAF9F6] border border-[#E8E5DF] overflow-hidden">
                     <div className="h-full bg-[#4E7A65] rounded-full transition-all" style={{ width: `${pct}%` }} />
                   </div>
                 </div>
-
-                {b.quote && (
-                  <p className="text-xs italic text-[#6E6A65] border-l-2 border-[#4E7A65] pl-2.5">
-                    &ldquo;{b.quote}&rdquo;
-                  </p>
-                )}
               </div>
             </div>
           );
         })}
       </div>
+
+      {/* Modal Detail Buku */}
+      <FormModal
+        open={Boolean(detailBook)}
+        onClose={() => setDetailBook(null)}
+        title={detailBook?.title || 'Detail Buku'}
+        maxWidth="max-w-md"
+      >
+        {detailBook && (
+          <div className="space-y-4">
+            {detailBook.photoId && (
+              <PhotoThumb photoId={detailBook.photoId} className="w-full h-52 rounded-2xl" />
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                {detailBook.author && <p className="text-xs font-medium text-[#6E6A65]">{detailBook.author}</p>}
+                <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                  <TagBadges item={detailBook} />
+                </div>
+              </div>
+              <select
+                value={detailBook.status}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  updateStatus(detailBook.id, next);
+                  setDetailBook((prev) => (prev ? { ...prev, status: next } : null));
+                }}
+                className="rounded-xl border border-[#E8E5DF] bg-[#FAF9F6] px-2.5 py-1.5 text-xs font-semibold"
+              >
+                {BOOK_STATUSES.map((s) => <option key={s}>{s}</option>)}
+              </select>
+            </div>
+            <div className="flex items-center justify-between rounded-xl bg-[#FAF9F6] border border-[#E8E5DF] px-3 py-2">
+              <span className="text-xs font-medium text-[#6E6A65]">Rating</span>
+              <StarRating
+                value={detailBook.rating || 0}
+                onChange={(r) => {
+                  updateRating(detailBook.id, r);
+                  setDetailBook((prev) => (prev ? { ...prev, rating: r } : null));
+                }}
+                size="h-5 w-5"
+              />
+            </div>
+            <p className="text-xs text-[#6E6A65]">
+              Progres baca: <strong className="text-[#2B2A29]">{detailBook.currentPage || 0} / {detailBook.totalPages} halaman</strong>
+            </p>
+            {detailBook.quote && (
+              <p className="text-sm italic text-[#2B2A29] border-l-2 border-[#4E7A65] pl-3 leading-relaxed">
+                &ldquo;{detailBook.quote}&rdquo;
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                const target = detailBook;
+                setDetailBook(null);
+                openEdit(target);
+              }}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#4E7A65] hover:bg-[#3F6553] text-white text-sm font-semibold py-2.5"
+            >
+              <Pencil className="h-4 w-4" />
+              <span>Edit Buku</span>
+            </button>
+          </div>
+        )}
+      </FormModal>
 
       <FormModal
         open={modalOpen}
