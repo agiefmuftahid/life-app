@@ -8,6 +8,8 @@ import Sidebar from '@/components/layout/Sidebar';
 import MobileNav from '@/components/layout/MobileNav';
 import SyncBadge from '@/components/layout/SyncBadge';
 import YearSwitcher from '@/components/layout/YearSwitcher';
+import ProfileSwitcher from '@/components/layout/ProfileSwitcher';
+import { PERSONAL_MODULES } from '@/lib/defaultData';
 import QuickAddModal from '@/components/common/QuickAddModal';
 import PhotoLightbox from '@/components/common/PhotoLightbox';
 import PasscodeGate from '@/components/common/PasscodeGate';
@@ -42,7 +44,7 @@ const MODULE_MAP = {
 };
 
 export default function LifeAppShell() {
-  const { activeModule, activeYear, setSettingsOpen, hydrated } = useApp();
+  const { activeModule, activeYear, activeProfile, activeProfileId, setSettingsOpen, hydrated } = useApp();
 
   // Register lightweight PWA Service Worker
   useEffect(() => {
@@ -53,6 +55,7 @@ export default function LifeAppShell() {
 
   const meta = getModuleMeta(activeModule);
   const ActiveComponent = MODULE_MAP[activeModule] || HomeModule;
+  const isPersonalModule = PERSONAL_MODULES.includes(activeModule);
 
   return (
     <div className="h-screen w-full flex overflow-hidden bg-[#FAF9F6] text-[#2B2A29]">
@@ -64,12 +67,26 @@ export default function LifeAppShell() {
         {/* Top Header */}
         <header className="relative z-30 shrink-0 h-16 px-4 sm:px-6 border-b border-[#E8E5DF] bg-[#FFFFFF]/90 backdrop-blur flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-base sm:text-lg font-bold tracking-tight text-[#2B2A29] truncate">
-              {meta.label}
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-base sm:text-lg font-bold tracking-tight text-[#2B2A29] truncate">
+                {meta.label}
+              </h1>
+              {activeModule !== 'home' && (
+                <span
+                  className={`hidden sm:inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    isPersonalModule
+                      ? 'bg-[#D96B43]/10 text-[#C25A34]'
+                      : 'bg-[#4E7A65]/10 text-[#3F6553]'
+                  }`}
+                >
+                  {isPersonalModule ? `Personal • ${activeProfile?.name}` : 'Bersama'}
+                </span>
+              )}
+            </div>
             <p className="text-[11px] sm:text-xs text-[#6E6A65] truncate">{meta.desc}</p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <ProfileSwitcher />
             <YearSwitcher />
             <SyncBadge />
             <button
@@ -87,7 +104,7 @@ export default function LifeAppShell() {
         <main className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 pb-28 md:pb-8">
           <div className="max-w-6xl mx-auto">
             {hydrated ? (
-              <ActiveComponent key={activeYear} />
+              <ActiveComponent key={`${activeYear}_${activeProfileId}`} />
             ) : (
               <div className="rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-8 text-center text-sm text-[#6E6A65]">
                 Memuat data life-app...

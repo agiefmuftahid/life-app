@@ -1,7 +1,16 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { createDefaultData, createNewYearSlice, extractYearSlice, normalizeRootData } from '@/lib/defaultData';
+import {
+  DEFAULT_PROFILES,
+  createDefaultData,
+  createEmptyPersonalSlice,
+  createNewYearSlice,
+  extractPersonalSlice,
+  extractSharedSlice,
+  normalizeRootData,
+  normalizeYearSlice,
+} from '@/lib/defaultData';
 import {
   ensureAppFolders,
   fetchPhotoObjectUrl,
@@ -17,6 +26,7 @@ import { generateId, getTodayISO } from '@/lib/formatters';
 const CACHE_KEY = 'life_app_cache';
 const LOCAL_PHOTOS_KEY = 'life_app_local_photos';
 const PASSCODE_KEY = 'life_app_passcode';
+const PROFILE_KEY = 'life_app_active_profile';
 
 const AppContext = createContext(null);
 
@@ -28,6 +38,9 @@ export function AppProvider({ children }) {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState(null);
+
+  // Device-local active profile (so HP Suami & iPhone Istri each keep their own active profile)
+  const [activeProfileId, setActiveProfileId] = useState('suami');
 
   // Sync mode: 'server' (Fixed 1-account Drive) vs 'client' (manual OAuth)
   const [serverDriveEnabled, setServerDriveEnabled] = useState(false);
@@ -68,15 +81,41 @@ export function AppProvider({ children }) {
     [rootData.years]
   );
 
+  const profiles = useMemo(
+    () => (rootData.settings?.profiles?.length ? rootData.settings.profiles : DEFAULT_PROFILES),
+    [rootData.settings]
+  );
+
+  const resolvedProfileId = useMemo(() => {
+    return profiles.some((p) => p.id === activeProfileId) ? activeProfileId : profiles[0].id;
+  }, [profiles, activeProfileId]);
+
+  const activeProfile = useMemo(
+    () => profiles.find((p) => p.id === resolvedProfileId) || profiles[0],
+    [profiles, resolvedProfileId]
+  );
+
+  const switchProfile = useCallback((profileId) => {
+    setActiveProfileId(profileId);
+    try {
+      localStorage.setItem(PROFILE_KEY, profileId);
+    } catch {}
+  }, []);
+
   const data = useMemo(() => {
-    const slice = rootData.years?.[activeYear] || extractYearSlice(createDefaultData());
+    const yearSlice =
+      rootData.years?.[activeYear] || normalizeYearSlice(createDefaultData(), profiles);
+    const shared = extractSharedSlice(yearSlice);
+    const personal =
+      yearSlice.personal?.[resolvedProfileId] || createEmptyPersonalSlice();
     return {
       version: rootData.version,
       updatedAt: rootData.updatedAt,
       settings: rootData.settings,
-      ...slice,
+      ...shared,
+      ...personal,
     };
-  }, [rootData, activeYear]);
+  }, [rootData, activeYear, profiles, resolvedProfileId]);
 
   const persistLocal = useCallback((nextRoot) => {
     try {
@@ -194,6 +233,9 @@ export function AppProvider({ children }) {
         const savedPin = localStorage.getItem(PASSCODE_KEY) || '';
         passcodeRef.current = savedPin;
 
+        const savedProfile = localStorage.getItem(PROFILE_KEY);
+        if (savedProfile) setActiveProfileId(savedProfile);
+
         const raw = localStorage.getItem(CACHE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -286,27 +328,40 @@ export function AppProvider({ children }) {
     (updater) => {
       setRootData((prevRoot) => {
         const yr = prevRoot.activeYear;
+        const profs = prevRoot.settings?.profiles?.length ? prevRoot.settings.profiles : DEFAULT_PROFILES;
+        const pid = profs.some((p) => p.id === resolvedProfileId) ? resolvedProfileId : profs[0].id;
+        const prevYearSlice = normalizeYearSlice(prevRoot.years?.[yr], profs);
         const currentFlat = {
           version: prevRoot.version,
           updatedAt: prevRoot.updatedAt,
           settings: prevRoot.settings,
-          ...(prevRoot.years?.[yr] || {}),
+          ...extractSharedSlice(prevYearSlice),
+          ...(prevYearSlice.personal?.[pid] || createEmptyPersonalSlice()),
         };
         const nextFlat = typeof updater === 'function' ? updater(currentFlat) : updater;
+        const nextShared = extractSharedSlice(nextFlat);
+        const nextPersonal = extractPersonalSlice(nextFlat);
+
         const nextRoot = {
           ...prevRoot,
           updatedAt: new Date().toISOString(),
           settings: nextFlat.settings || prevRoot.settings,
           years: {
             ...prevRoot.years,
-            [yr]: extractYearSlice(nextFlat),
+            [yr]: {
+              ...nextShared,
+              personal: {
+                ...prevYearSlice.personal,
+                [pid]: nextPersonal,
+              },
+            },
           },
         };
         scheduleSync(nextRoot);
         return nextRoot;
       });
     },
-    [scheduleSync]
+    [resolvedProfileId, scheduleSync]
   );
 
   const switchYear = useCallback(
@@ -339,7 +394,8 @@ export function AppProvider({ children }) {
           return nextRoot;
         }
         const sourceSlice = prevRoot.years?.[prevRoot.activeYear];
-        const newSlice = createNewYearSlice(sourceSlice, { carryOver });
+        const profs = prevRoot.settings?.profiles?.length ? prevRoot.settings.profiles : DEFAULT_PROFILES;
+        const newSlice = createNewYearSlice(sourceSlice, { carryOver, profiles: profs });
         const nextRoot = {
           ...prevRoot,
           activeYear: target,
@@ -621,6 +677,10 @@ export function AppProvider({ children }) {
         switchYear,
         addYear,
         deleteYear,
+        profiles,
+        activeProfile,
+        activeProfileId: resolvedProfileId,
+        switchProfile,
         activeModule,
         setActiveModule,
         quickAddOpen,

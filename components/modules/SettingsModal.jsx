@@ -11,6 +11,7 @@ export default function SettingsModal() {
     setSettingsOpen,
     data,
     updateData,
+    profiles,
     driveConnected,
     serverDriveEnabled,
     driveError,
@@ -23,6 +24,9 @@ export default function SettingsModal() {
   } = useApp();
 
   const [userName, setUserName] = useState(data?.settings?.userName || 'Keluarga');
+  const [profileNames, setProfileNames] = useState(() =>
+    Object.fromEntries((profiles || []).map((p) => [p.id, p.name]))
+  );
   const [geminiKey, setGeminiKey] = useState(data?.settings?.geminiApiKey || '');
   const [statusMsg, setStatusMsg] = useState('');
   const [errMsg, setErrMsg] = useState('');
@@ -35,12 +39,17 @@ export default function SettingsModal() {
 
   const handleSaveSettings = (e) => {
     e.preventDefault();
+    const updatedProfiles = (profiles || []).map((p) => ({
+      ...p,
+      name: (profileNames[p.id] || p.name).trim() || p.name,
+    }));
     updateData((prev) => ({
       ...prev,
       settings: {
         ...prev.settings,
         userName: userName.trim() || 'Keluarga',
         geminiApiKey: geminiKey.trim(),
+        profiles: updatedProfiles,
       },
     }));
     setStatusMsg('Pengaturan berhasil disimpan.');
@@ -95,7 +104,7 @@ export default function SettingsModal() {
           <form onSubmit={handleSaveSettings} className="space-y-3">
             <div>
               <label className="flex items-center gap-1.5 text-xs font-medium text-[#6E6A65] mb-1">
-                <User className="h-3.5 w-3.5" /> Nama Panggilan
+                <User className="h-3.5 w-3.5" /> Nama Keluarga (Header Sidebar)
               </label>
               <input
                 type="text"
@@ -103,6 +112,26 @@ export default function SettingsModal() {
                 onChange={(e) => setUserName(e.target.value)}
                 className="w-full rounded-xl border border-[#E8E5DF] px-3 py-2 text-sm focus:border-[#4E7A65] focus:outline-none"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#6E6A65] mb-1.5">
+                Nama Profil Personal (To-Do, Exercise, Books, Projects, Notes)
+              </label>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(profiles || []).map((p, idx) => (
+                  <input
+                    key={p.id}
+                    type="text"
+                    value={profileNames[p.id] ?? p.name}
+                    onChange={(e) =>
+                      setProfileNames((prev) => ({ ...prev, [p.id]: e.target.value }))
+                    }
+                    placeholder={`Profil ${idx + 1}`}
+                    className="rounded-xl border border-[#E8E5DF] px-3 py-2 text-sm focus:border-[#4E7A65] focus:outline-none"
+                  />
+                ))}
+              </div>
             </div>
 
             {geminiOptionEnabled && (
