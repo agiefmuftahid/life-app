@@ -621,6 +621,8 @@ export function AppProvider({ children }) {
     async (compressed) => {
       // 1. Fixed Server Drive mode
       if (serverEnabledRef.current) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 20000);
         try {
           const form = new FormData();
           form.append('file', compressed.blob, compressed.fileName);
@@ -628,6 +630,7 @@ export function AppProvider({ children }) {
             method: 'POST',
             headers: passcodeRef.current ? { 'x-app-passcode': passcodeRef.current } : {},
             body: form,
+            signal: controller.signal,
           });
           if (res.ok) {
             const uploaded = await res.json();
@@ -639,7 +642,9 @@ export function AppProvider({ children }) {
             showToast('Upload foto ke Drive gagal, tersimpan lokal saja', 'error');
           }
         } catch {
-          showToast('Upload foto ke Drive gagal, tersimpan lokal saja', 'error');
+          showToast('Upload foto ke Drive timeout/gagal, tersimpan lokal saja', 'error');
+        } finally {
+          clearTimeout(timer);
         }
       }
 

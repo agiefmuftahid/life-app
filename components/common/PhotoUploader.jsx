@@ -8,9 +8,10 @@ import { useApp } from '@/context/AppContext';
 export default function PhotoUploader({ photoId, onChange, label = 'Upload Foto' }) {
   const { uploadPhoto, resolvePhotoUrl, setLightboxSrc, photoUrls } = useApp();
   const inputRef = useRef(null);
-  const [loading, setLoading] = useState(false);
+  const [stage, setStage] = useState(''); // '' | 'compressing' | 'uploading'
   const [resolvedUrl, setResolvedUrl] = useState(null);
   const [error, setError] = useState('');
+  const loading = Boolean(stage);
 
   const cachedUrl = photoId ? photoUrls[photoId] : null;
   const previewUrl = photoId ? cachedUrl || resolvedUrl : null;
@@ -30,16 +31,17 @@ export default function PhotoUploader({ photoId, onChange, label = 'Upload Foto'
     const file = e.target.files?.[0];
     if (!file) return;
     setError('');
-    setLoading(true);
+    setStage('compressing');
     try {
       const compressed = await compressImage(file, 1080, 0.75);
+      setStage('uploading');
       const newId = await uploadPhoto(compressed);
       setResolvedUrl(compressed.dataUrl);
       onChange(newId);
     } catch (err) {
       setError(err.message || 'Gagal memproses foto');
     } finally {
-      setLoading(false);
+      setStage('');
       if (inputRef.current) inputRef.current.value = '';
     }
   };
@@ -90,7 +92,9 @@ export default function PhotoUploader({ photoId, onChange, label = 'Upload Foto'
           className="inline-flex items-center gap-2 rounded-xl border border-dashed border-[#E8E5DF] bg-[#FAF9F6] px-3 py-2 text-xs font-medium text-[#6E6A65] hover:border-[#4E7A65] hover:text-[#4E7A65] transition disabled:opacity-50"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-          <span>{loading ? 'Mengompres...' : label}</span>
+          <span>
+            {stage === 'compressing' ? 'Mengompres...' : stage === 'uploading' ? 'Mengunggah...' : label}
+          </span>
         </button>
       )}
 
