@@ -33,6 +33,7 @@ import {
   PieChart,
   Layers,
   ArrowLeftRight,
+  Repeat,
 } from 'lucide-react';
 import { Bar, Line } from 'react-chartjs-2';
 import '@/lib/chartSetup';
@@ -100,10 +101,11 @@ export default function FinanceModule() {
   const [trendMode, setTrendMode] = useState('7d'); // '7d' | '6m'
   const [selectedMonth, setSelectedMonth] = useState(today.slice(0, 7));
 
-  const finance = useMemo(() => data.finance || { wallets: [], categories: [], transactions: [] }, [data.finance]);
+  const finance = useMemo(() => data.finance || { wallets: [], categories: [], transactions: [], recurring: [] }, [data.finance]);
   const wallets = useMemo(() => finance.wallets || [], [finance.wallets]);
   const categories = useMemo(() => finance.categories || [], [finance.categories]);
   const transactions = useMemo(() => finance.transactions || [], [finance.transactions]);
+  const recurringTemplates = useMemo(() => finance.recurring || [], [finance.recurring]);
 
   // Inline daily expense bar
   const [inlineTitle, setInlineTitle] = useState('');
@@ -146,6 +148,14 @@ export default function FinanceModule() {
   const [tfTo, setTfTo] = useState(wallets[1]?.id || wallets[0]?.id || '');
   const [tfAmount, setTfAmount] = useState(0);
   const [tfNote, setTfNote] = useState('');
+
+  // Recurring templates modal
+  const [recModalOpen, setRecModalOpen] = useState(false);
+  const [recType, setRecType] = useState('expense');
+  const [recTitle, setRecTitle] = useState('');
+  const [recAmount, setRecAmount] = useState(0);
+  const [recCat, setRecCat] = useState(categories[0]?.id || '');
+  const [recWallet, setRecWallet] = useState(wallets[0]?.id || '');
 
   // History filters
   const [search, setSearch] = useState('');
@@ -333,6 +343,93 @@ export default function FinanceModule() {
     setTfNote('');
     setTransferModalOpen(false);
     showToast(`Transfer ${formatRupiah(cleanAmt)} berhasil`);
+  };
+
+  // Recurring template CRUD + 1-click log
+  const addRecurringTemplate = (e) => {
+    e.preventDefault();
+    const cleanAmt = Number(recAmount) || 0;
+    if (!recTitle.trim() || cleanAmt <= 0) return;
+    const validCat = categories.some((c) => c.id === recCat) ? recCat : categories[0]?.id || '';
+    const validWal = wallets.some((w) => w.id === recWallet) ? recWallet : wallets[0]?.id || '';
+    updateData((prev) => ({
+      ...prev,
+      finance: {
+        ...prev.finance,
+        recurring: [
+          ...(prev.finance.recurring || []),
+          {
+            id: generateId('rec'),
+            type: recType,
+            title: recTitle.trim(),
+            amount: cleanAmt,
+            categoryId: validCat,
+            walletId: validWal,
+          },
+        ],
+      },
+    }));
+    setRecTitle('');
+    setRecAmount(0);
+    showToast('Template rutin disimpan');
+  };
+
+  const deleteRecurringTemplate = (id) => {
+    updateData((prev) => ({
+      ...prev,
+      finance: {
+        ...prev.finance,
+        recurring: (prev.finance.recurring || []).filter((r) => r.id !== id),
+      },
+    }));
+  };
+
+  const applyRecurringOne = (tpl) => {
+    addTransaction({
+      date: today,
+      type: tpl.type,
+      title: tpl.title,
+      amount: tpl.amount,
+      categoryId: tpl.categoryId,
+      walletId: tpl.walletId,
+      note: 'Transaksi rutin bulanan',
+    });
+    showToast(`"${tpl.title}" dicatat ke hari ini`);
+  };
+
+  const applyAllRecurring = () => {
+    if (recurringTemplates.length === 0) return;
+    updateData((prev) => {
+      let nextWallets = [...(prev.finance.wallets || [])];
+      const newTxs = recurringTemplates.map((tpl) => {
+        const cleanAmt = Number(tpl.amount) || 0;
+        const delta = tpl.type === 'income' ? cleanAmt : -cleanAmt;
+        nextWallets = nextWallets.map((w) =>
+          w.id === tpl.walletId ? { ...w, balance: (Number(w.balance) || 0) + delta } : w
+        );
+        return {
+          id: generateId('tx'),
+          date: today,
+          type: tpl.type,
+          title: tpl.title,
+          amount: cleanAmt,
+          categoryId: tpl.categoryId,
+          walletId: tpl.walletId,
+          note: 'Transaksi rutin bulanan',
+          photoId: null,
+        };
+      });
+      return {
+        ...prev,
+        finance: {
+          ...prev.finance,
+          wallets: nextWallets,
+          transactions: [...newTxs, ...(prev.finance.transactions || [])],
+        },
+      };
+    });
+    setRecModalOpen(false);
+    showToast(`${recurringTemplates.length} transaksi rutin dicatat`);
   };
 
   const handleInlineSubmit = (e) => {
@@ -632,6 +729,14 @@ export default function FinanceModule() {
                   onChange={(e) => setDailyDateFilter(e.target.value)}
                   className="rounded-xl border border-[#E8E5DF] px-2.5 py-1.5 text-xs"
                 />
+                <button
+                  type="button"
+                  onClick={() => setRecModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8E5DF] bg-[#FAF9F6] hover:border-[#4E7A65] text-[#2B2A29] px-3 py-1.5 text-xs font-semibold transition"
+                >
+                  <Repeat className="h-3.5 w-3.5 text-[#4E7A65]" />
+                  <span>Rutin Bulanan</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -1266,6 +1371,125 @@ export default function FinanceModule() {
             Transfer Sekarang
           </button>
         </form>
+      </FormModal>
+
+      {/* Modal Transaksi Rutin Bulanan */}
+      <FormModal
+        open={recModalOpen}
+        onClose={() => setRecModalOpen(false)}
+        title="Transaksi Rutin Bulanan"
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4">
+          {recurringTemplates.length > 0 ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#6E6A65]">
+                  {recurringTemplates.length} template tersimpan
+                </span>
+                {recurringTemplates.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={applyAllRecurring}
+                    className="rounded-lg bg-[#4E7A65] hover:bg-[#3F6553] text-white text-[11px] font-semibold px-2.5 py-1 transition"
+                  >
+                    Catat Semua Sekarang
+                  </button>
+                )}
+              </div>
+              <div className="divide-y divide-[#E8E5DF] rounded-2xl border border-[#E8E5DF] overflow-hidden">
+                {recurringTemplates.map((tpl) => (
+                  <div key={tpl.id} className="px-3 py-2.5 bg-[#FFFFFF] flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#2B2A29] truncate">{tpl.title}</p>
+                      <p className="text-[11px] text-[#6E6A65]">
+                        <span className={tpl.type === 'income' ? 'text-[#4E7A65] font-semibold' : 'text-[#C84B31] font-semibold'}>
+                          {tpl.type === 'income' ? '+' : '-'}{formatRupiah(tpl.amount)}
+                        </span>
+                        {' • '}{walMap[tpl.walletId]?.name || '-'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => applyRecurringOne(tpl)}
+                        className="rounded-lg bg-[#4E7A65]/10 hover:bg-[#4E7A65] text-[#3F6553] hover:text-white text-[11px] font-semibold px-2.5 py-1 transition"
+                      >
+                        Catat
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteRecurringTemplate(tpl.id)}
+                        className="p-1 text-[#6E6A65] hover:text-[#C84B31]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-[#6E6A65] text-center py-2">
+              Simpan tagihan atau pemasukan tetap bulanan (Gaji, Listrik, Internet) agar bisa dicatat 1 klik tiap bulan.
+            </p>
+          )}
+
+          <form onSubmit={addRecurringTemplate} className="space-y-2.5 pt-3 border-t border-[#E8E5DF]">
+            <p className="text-xs font-bold text-[#2B2A29]">Tambah Template Baru</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setRecType('expense')}
+                className={`py-1.5 rounded-xl text-xs font-semibold border ${
+                  recType === 'expense' ? 'bg-[#D96B43] text-white border-[#D96B43]' : 'border-[#E8E5DF] text-[#6E6A65]'
+                }`}
+              >
+                Pengeluaran
+              </button>
+              <button
+                type="button"
+                onClick={() => setRecType('income')}
+                className={`py-1.5 rounded-xl text-xs font-semibold border ${
+                  recType === 'income' ? 'bg-[#4E7A65] text-white border-[#4E7A65]' : 'border-[#E8E5DF] text-[#6E6A65]'
+                }`}
+              >
+                Pemasukan
+              </button>
+            </div>
+            <input
+              type="text"
+              required
+              value={recTitle}
+              onChange={(e) => setRecTitle(e.target.value)}
+              placeholder="Nama rutin (mis. Internet WiFi / Gaji)"
+              className="w-full rounded-xl border border-[#E8E5DF] px-3 py-2 text-sm"
+            />
+            <RupiahInput value={recAmount} onChange={setRecAmount} required />
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={recCat || categories[0]?.id || ''}
+                onChange={(e) => setRecCat(e.target.value)}
+                className="rounded-xl border border-[#E8E5DF] bg-[#FFFFFF] px-2.5 py-2 text-xs"
+              >
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              <select
+                value={recWallet || wallets[0]?.id || ''}
+                onChange={(e) => setRecWallet(e.target.value)}
+                className="rounded-xl border border-[#E8E5DF] bg-[#FFFFFF] px-2.5 py-2 text-xs"
+              >
+                {wallets.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+              </select>
+            </div>
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-[#4E7A65] hover:bg-[#3F6553] text-white text-xs font-semibold py-2.5"
+            >
+              + Simpan Template Rutin
+            </button>
+          </form>
+        </div>
       </FormModal>
     </div>
   );

@@ -256,6 +256,29 @@ export default function FoodPrepModule() {
     setModalOpen(false);
   };
 
+  const checkedGroceryCount = useMemo(
+    () => (food.groceries || []).filter((g) => g.checked).length,
+    [food.groceries]
+  );
+
+  const clearCheckedGroceries = () => {
+    if (checkedGroceryCount === 0) return;
+    confirmDelete({
+      title: 'Hapus Belanja Tercentang?',
+      message: `Hapus ${checkedGroceryCount} item belanja yang sudah tercentang?`,
+      onConfirm: () => {
+        updateData((prev) => ({
+          ...prev,
+          food: {
+            ...prev.food,
+            groceries: prev.food.groceries.filter((g) => !g.checked),
+          },
+        }));
+        showToast(`${checkedGroceryCount} item tercentang dihapus`, 'info');
+      },
+    });
+  };
+
   const toggleGrocery = (id) => {
     updateData((prev) => ({
       ...prev,
@@ -447,14 +470,26 @@ export default function FoodPrepModule() {
                 <p className="text-xs text-[#6E6A65]">
                   Selesai belanja? Catat total belanjanya langsung ke modul <strong>Finance</strong>.
                 </p>
-                <button
-                  type="button"
-                  onClick={openLogToFinance}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#D96B43] hover:bg-[#C25A34] text-white text-xs font-semibold px-3 py-1.5 shadow-sm transition"
-                >
-                  <Receipt className="h-3.5 w-3.5" />
-                  <span>Catat ke Finance</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {checkedGroceryCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearCheckedGroceries}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#E8E5DF] bg-[#FAF9F6] hover:border-[#C84B31]/40 hover:text-[#C84B31] text-[#6E6A65] text-xs font-semibold px-3 py-1.5 transition"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Hapus Tercentang ({checkedGroceryCount})</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={openLogToFinance}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#D96B43] hover:bg-[#C25A34] text-white text-xs font-semibold px-3 py-1.5 shadow-sm transition"
+                  >
+                    <Receipt className="h-3.5 w-3.5" />
+                    <span>Catat ke Finance</span>
+                  </button>
+                </div>
               </div>
               {finSavedMsg && <p className="text-xs font-semibold text-[#4E7A65] px-1">{finSavedMsg}</p>}
 

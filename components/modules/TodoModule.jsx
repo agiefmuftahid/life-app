@@ -91,6 +91,23 @@ export default function TodoModule() {
     }));
   };
 
+  const doneCount = useMemo(() => todos.filter((t) => t.done).length, [todos]);
+
+  const clearDoneTodos = () => {
+    if (doneCount === 0) return;
+    confirmDelete({
+      title: 'Bersihkan Tugas Selesai?',
+      message: `Hapus ${doneCount} tugas yang sudah selesai?`,
+      onConfirm: () => {
+        updateData((prev) => ({
+          ...prev,
+          todos: prev.todos.filter((t) => !t.done),
+        }));
+        showToast(`${doneCount} tugas selesai dibersihkan`, 'info');
+      },
+    });
+  };
+
   const deleteTodo = (id) => {
     confirmDelete({
       title: 'Hapus Tugas?',
@@ -164,6 +181,16 @@ export default function TodoModule() {
               {f.label}
             </button>
           ))}
+          {doneCount > 0 && (
+            <button
+              type="button"
+              onClick={clearDoneTodos}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold border border-[#E8E5DF] bg-[#FAF9F6] text-[#6E6A65] hover:border-[#C84B31]/40 hover:text-[#C84B31] transition"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Bersihkan Selesai ({doneCount})</span>
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-3 flex-1">

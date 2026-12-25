@@ -39,6 +39,11 @@ export default function HomeModule() {
       .filter((t) => t.type === 'expense' && t.date === today)
       .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
 
+    const monthKey = today.slice(0, 7);
+    const expenseMonth = (data.finance?.transactions || [])
+      .filter((t) => t.type === 'expense' && t.date?.startsWith(monthKey))
+      .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+
     const weekStart = addDaysISO(today, -6);
     const logsWeek = (data.exercise?.logs || []).filter((l) => l.date >= weekStart && l.date <= today);
     const minsWeek = logsWeek.reduce((acc, l) => acc + (Number(l.duration) || 0), 0);
@@ -52,6 +57,7 @@ export default function HomeModule() {
       todosTodayCount: todosToday.length,
       todosDone,
       expenseToday,
+      expenseMonth,
       sessionsWeek: logsWeek.length,
       minsWeek,
       totalBalance,
@@ -142,6 +148,9 @@ export default function HomeModule() {
           </div>
           <p className="text-lg sm:text-xl font-bold text-[#2B2A29] truncate">
             {formatRupiah(summary.expenseToday)}
+          </p>
+          <p className="text-[11px] text-[#6E6A65] mt-0.5 truncate">
+            Bulan ini: {formatRupiah(summary.expenseMonth)}
           </p>
         </button>
 

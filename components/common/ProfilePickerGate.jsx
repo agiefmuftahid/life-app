@@ -41,9 +41,6 @@ export default function ProfilePickerGate() {
         {!selected ? (
           <>
             <div className="space-y-1">
-              <div className="mx-auto h-11 w-11 rounded-2xl bg-[#4E7A65] text-white font-bold text-base flex items-center justify-center shadow-sm mb-3">
-                L
-              </div>
               <h2 className="text-lg font-bold text-[#2B2A29]">Siapa yang sedang memakai?</h2>
               <p className="text-xs text-[#6E6A65]">
                 Pilihan ini tersimpan otomatis di perangkat ini.
