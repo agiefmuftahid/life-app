@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Plus, Trash2, Pencil, CheckSquare, Square, UtensilsCrossed, CalendarDays, ShoppingCart, Receipt, ListOrdered, AlignLeft } from 'lucide-react';
 import { Doughnut } from 'react-chartjs-2';
 import '@/lib/chartSetup';
+import { DOUGHNUT_CHART_OPTIONS } from '@/lib/chartSetup';
 import { useApp } from '@/context/AppContext';
 import { generateId, getTodayISO } from '@/lib/formatters';
 import SearchBar from '@/components/common/SearchBar';
@@ -19,7 +20,7 @@ const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 const MEALS = ['Sarapan', 'Siang', 'Malam'];
 
 export default function FoodPrepModule() {
-  const { data, updateData } = useApp();
+  const { data, updateData, confirmDelete, showToast } = useApp();
   const [subTab, setSubTab] = useState('recipes');
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
@@ -266,13 +267,20 @@ export default function FoodPrepModule() {
   };
 
   const deleteItem = (key, id) => {
-    updateData((prev) => ({
-      ...prev,
-      food: {
-        ...prev.food,
-        [key]: prev.food[key].filter((x) => x.id !== id),
+    confirmDelete({
+      title: 'Hapus Item?',
+      message: 'Yakin ingin menghapus item ini dari Food Prep?',
+      onConfirm: () => {
+        updateData((prev) => ({
+          ...prev,
+          food: {
+            ...prev.food,
+            [key]: prev.food[key].filter((x) => x.id !== id),
+          },
+        }));
+        showToast('Item dihapus', 'info');
       },
-    }));
+    });
   };
 
   const chartData = useMemo(() => {
@@ -330,7 +338,7 @@ export default function FoodPrepModule() {
       <InsightsAndChartRow moduleKey="food" moduleName="Food Prep">
         <ChartCard title="Status Daftar Belanja" subtitle="Sudah dibeli vs belum" heightClass="h-40">
           <div className="h-full flex items-center justify-center">
-            <Doughnut data={chartData} options={{ maintainAspectRatio: false }} />
+            <Doughnut data={chartData} options={DOUGHNUT_CHART_OPTIONS} />
           </div>
         </ChartCard>
       </InsightsAndChartRow>

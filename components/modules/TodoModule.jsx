@@ -19,7 +19,7 @@ const PRIORITY_BADGE = {
 };
 
 export default function TodoModule() {
-  const { data, updateData } = useApp();
+  const { data, updateData, confirmDelete, showToast } = useApp();
   const today = getTodayISO();
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -92,10 +92,17 @@ export default function TodoModule() {
   };
 
   const deleteTodo = (id) => {
-    updateData((prev) => ({
-      ...prev,
-      todos: prev.todos.filter((t) => t.id !== id),
-    }));
+    confirmDelete({
+      title: 'Hapus Tugas?',
+      message: 'Yakin ingin menghapus tugas ini?',
+      onConfirm: () => {
+        updateData((prev) => ({
+          ...prev,
+          todos: prev.todos.filter((t) => t.id !== id),
+        }));
+        showToast('Tugas dihapus', 'info');
+      },
+    });
   };
 
   const filtered = useMemo(() => {

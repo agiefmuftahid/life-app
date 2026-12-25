@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Plus, Trash2, Pencil, Plane, CheckSquare, Square } from 'lucide-react';
 import { Bar } from 'react-chartjs-2';
 import '@/lib/chartSetup';
-import { BASE_CHART_OPTIONS } from '@/lib/chartSetup';
+import { RUPIAH_CHART_OPTIONS } from '@/lib/chartSetup';
 import { useApp } from '@/context/AppContext';
 import { formatDateID, formatRupiah, generateId, getTodayISO } from '@/lib/formatters';
 import RupiahInput from '@/components/common/RupiahInput';
@@ -17,7 +17,7 @@ import InsightsAndChartRow from '@/components/common/InsightsAndChartRow';
 const TRIP_STATUSES = ['Ide', 'Akan Datang', 'Selesai'];
 
 export default function TravelModule() {
-  const { data, updateData } = useApp();
+  const { data, updateData, confirmDelete, showToast } = useApp();
   const trips = useMemo(() => data.travel || [], [data.travel]);
 
   const [selectedTripId, setSelectedTripId] = useState(trips[0]?.id || null);
@@ -115,10 +115,17 @@ export default function TravelModule() {
   };
 
   const deleteTrip = (tripId) => {
-    updateData((prev) => ({
-      ...prev,
-      travel: prev.travel.filter((t) => t.id !== tripId),
-    }));
+    confirmDelete({
+      title: 'Hapus Destinasi Trip?',
+      message: 'Semua itinerary & packing list di trip ini akan ikut terhapus.',
+      onConfirm: () => {
+        updateData((prev) => ({
+          ...prev,
+          travel: prev.travel.filter((t) => t.id !== tripId),
+        }));
+        showToast('Trip dihapus', 'info');
+      },
+    });
   };
 
   const addItinerary = (e) => {
@@ -213,7 +220,7 @@ export default function TravelModule() {
         <div className="space-y-4">
           <InsightsAndChartRow moduleKey="travel" moduleName="Travel">
             <ChartCard title="Realisasi Bujet Trip" subtitle={activeTrip.destination} heightClass="h-40">
-              <Bar data={chartData} options={BASE_CHART_OPTIONS} />
+              <Bar data={chartData} options={RUPIAH_CHART_OPTIONS} />
             </ChartCard>
           </InsightsAndChartRow>
 

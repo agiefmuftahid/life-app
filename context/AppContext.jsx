@@ -38,9 +38,29 @@ export function AppProvider({ children }) {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [confirmState, setConfirmState] = useState(null);
+  const toastTimerRef = useRef(null);
+  const lastPullRef = useRef(0);
 
-  // Device-local active profile (so HP Suami & iPhone Istri each keep their own active profile)
+  const showToast = useCallback((message, type = 'success') => {
+    if (!message) return;
+    setToast({ message, type });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+    }, 2400);
+  }, []);
+
+  const confirmDelete = useCallback(({ title = 'Hapus Item?', message = 'Item yang dihapus tidak dapat dikembalikan.', onConfirm }) => {
+    setConfirmState({ title, message, onConfirm });
+  }, []);
+
+  const closeConfirm = useCallback(() => setConfirmState(null), []);
+
+  // Device-local active profile (so HP Agief & iPhone Nia each keep their own active profile)
   const [activeProfileId, setActiveProfileId] = useState('suami');
+  const [profileChosen, setProfileChosen] = useState(false);
 
   // Sync mode: 'server' (Fixed 1-account Drive) vs 'client' (manual OAuth)
   const [serverDriveEnabled, setServerDriveEnabled] = useState(false);
@@ -95,12 +115,23 @@ export function AppProvider({ children }) {
     [profiles, resolvedProfileId]
   );
 
-  const switchProfile = useCallback((profileId) => {
-    setActiveProfileId(profileId);
-    try {
-      localStorage.setItem(PROFILE_KEY, profileId);
-    } catch {}
-  }, []);
+  const switchProfile = useCallback(
+    (profileId, pinInput = '') => {
+      const target = profiles.find((p) => p.id === profileId);
+      if (!target) return { ok: false, error: 'Profil tidak ditemukan.' };
+      const requiresPin = (target.id !== resolvedProfileId || !profileChosen) && Boolean(target.pin);
+      if (requiresPin && target.pin !== String(pinInput || '')) {
+        return { ok: false, error: `Password untuk ${target.name} salah.` };
+      }
+      setActiveProfileId(profileId);
+      setProfileChosen(true);
+      try {
+        localStorage.setItem(PROFILE_KEY, profileId);
+      } catch {}
+      return { ok: true };
+    },
+    [profiles, resolvedProfileId, profileChosen]
+  );
 
   const data = useMemo(() => {
     const yearSlice =
@@ -160,7 +191,7 @@ export function AppProvider({ children }) {
 
   // Pull from Server Fixed Drive on startup or unlock
   const syncFromServerDrive = useCallback(
-    async (passcodeOverride = null) => {
+    async (passcodeOverride = null, { notifyOnUpdate = false } = {}) => {
       const code = passcodeOverride !== null ? passcodeOverride : passcodeRef.current;
       try {
         const res = await fetch('/api/drive/data', {
@@ -191,6 +222,7 @@ export function AppProvider({ children }) {
         }
 
         // Unlocked & connected
+        lastPullRef.current = Date.now();
         if (code) {
           passcodeRef.current = code;
           try {
@@ -204,10 +236,14 @@ export function AppProvider({ children }) {
         if (json.exists && json.data && typeof json.data === 'object') {
           const remoteTime = new Date(json.modifiedTime || json.data.updatedAt || 0).getTime();
           const localTime = new Date(localRoot.updatedAt || 0).getTime();
-          if (remoteTime >= localTime) {
+          if (remoteTime > localTime) {
             const normalized = normalizeRootData(json.data);
             setRootData(normalized);
             persistLocal(normalized);
+            setSyncStatus('saved');
+            setSyncMessage('Tersimpan di Google Drive');
+            if (notifyOnUpdate) showToast('Data terbaru disinkronkan dari Drive', 'info');
+          } else if (remoteTime === localTime) {
             setSyncStatus('saved');
             setSyncMessage('Tersimpan di Google Drive');
           } else {
@@ -221,8 +257,24 @@ export function AppProvider({ children }) {
         return false;
       }
     },
-    [persistLocal, pushToServerDrive]
+    [persistLocal, pushToServerDrive, showToast]
   );
+
+  // Auto-pull latest data when returning to the app / Safari PWA (2-phone sync!)
+  useEffect(() => {
+    const handleResume = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!serverEnabledRef.current || syncTimerRef.current) return;
+      if (Date.now() - lastPullRef.current < 15000) return;
+      syncFromServerDrive(null, { notifyOnUpdate: true });
+    };
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleResume);
+    return () => {
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('focus', handleResume);
+    };
+  }, [syncFromServerDrive]);
 
   // Load localStorage cache + check Fixed Server Drive on mount
   useEffect(() => {
@@ -234,7 +286,10 @@ export function AppProvider({ children }) {
         passcodeRef.current = savedPin;
 
         const savedProfile = localStorage.getItem(PROFILE_KEY);
-        if (savedProfile) setActiveProfileId(savedProfile);
+        if (savedProfile) {
+          setActiveProfileId(savedProfile);
+          setProfileChosen(true);
+        }
 
         const raw = localStorage.getItem(CACHE_KEY);
         if (raw) {
@@ -307,6 +362,7 @@ export function AppProvider({ children }) {
         setSyncMessage('Menyimpan...');
         if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
         syncTimerRef.current = setTimeout(() => {
+          syncTimerRef.current = null;
           pushToServerDrive(latestRootRef.current);
         }, 2500);
         return;
@@ -432,6 +488,35 @@ export function AppProvider({ children }) {
       });
     },
     [scheduleSync]
+  );
+
+  const updateActiveProfilePin = useCallback(
+    ({ currentPin = '', newPin = '' }) => {
+      const target = profiles.find((p) => p.id === resolvedProfileId);
+      if (!target) return { ok: false, error: 'Profil tidak ditemukan.' };
+      if (target.pin && target.pin !== String(currentPin || '')) {
+        return { ok: false, error: 'Password lama salah.' };
+      }
+      const cleaned = String(newPin || '').trim();
+      setRootData((prevRoot) => {
+        const prevProfs = prevRoot.settings?.profiles?.length ? prevRoot.settings.profiles : DEFAULT_PROFILES;
+        const nextProfs = prevProfs.map((p) =>
+          p.id === resolvedProfileId ? { ...p, pin: cleaned } : p
+        );
+        const nextRoot = {
+          ...prevRoot,
+          updatedAt: new Date().toISOString(),
+          settings: {
+            ...prevRoot.settings,
+            profiles: nextProfs,
+          },
+        };
+        scheduleSync(nextRoot);
+        return nextRoot;
+      });
+      return { ok: true };
+    },
+    [profiles, resolvedProfileId, scheduleSync]
   );
 
   // Client-side OAuth fallback connect
@@ -654,10 +739,11 @@ export function AppProvider({ children }) {
   const syncNow = useCallback(async () => {
     if (serverEnabledRef.current) {
       await pushToServerDrive(latestRootRef.current);
+      showToast('Tersimpan di Google Drive');
     } else {
       await pushToClientDrive(latestRootRef.current, driveAuth);
     }
-  }, [driveAuth, pushToClientDrive, pushToServerDrive]);
+  }, [driveAuth, pushToClientDrive, pushToServerDrive, showToast]);
 
   const unlockWithPasscode = useCallback(
     async (pin) => {
@@ -680,7 +766,9 @@ export function AppProvider({ children }) {
         profiles,
         activeProfile,
         activeProfileId: resolvedProfileId,
+        needsProfilePick: hydrated && !passcodeLocked && !profileChosen,
         switchProfile,
+        updateActiveProfilePin,
         activeModule,
         setActiveModule,
         quickAddOpen,
@@ -689,6 +777,11 @@ export function AppProvider({ children }) {
         setSettingsOpen,
         lightboxSrc,
         setLightboxSrc,
+        toast,
+        showToast,
+        confirmState,
+        confirmDelete,
+        closeConfirm,
         syncStatus,
         syncMessage,
         driveError,

@@ -25,12 +25,12 @@ export default function HomeModule() {
   const { data, setActiveModule, activeYear } = useApp();
   const today = getTodayISO();
   const [selectedDate, setSelectedDate] = useState(today);
+  const [moduleFilter, setModuleFilter] = useState('all');
   const [viewMonth, setViewMonth] = useState(() => {
     const now = new Date();
     return { year: Number(activeYear) || now.getFullYear(), month: now.getMonth() };
   });
 
-  // Ringkasan cepat hari ini
   const summary = useMemo(() => {
     const todosToday = (data.todos || []).filter((t) => t.date === today);
     const todosDone = todosToday.filter((t) => t.done).length;
@@ -58,16 +58,29 @@ export default function HomeModule() {
     };
   }, [data, today]);
 
-  // Calendar events
+  const allEvents = useMemo(() => aggregateCalendarEvents(data), [data]);
+
+  const monthPrefix = `${viewMonth.year}-${String(viewMonth.month + 1).padStart(2, '0')}`;
+
+  const monthCounts = useMemo(() => {
+    const counts = {};
+    allEvents.forEach((ev) => {
+      if (ev.date?.startsWith(monthPrefix)) {
+        counts[ev.module] = (counts[ev.module] || 0) + 1;
+      }
+    });
+    return counts;
+  }, [allEvents, monthPrefix]);
+
   const eventsByDate = useMemo(() => {
-    const all = aggregateCalendarEvents(data);
     const map = {};
-    all.forEach((ev) => {
+    allEvents.forEach((ev) => {
+      if (moduleFilter !== 'all' && ev.module !== moduleFilter) return;
       if (!map[ev.date]) map[ev.date] = [];
       map[ev.date].push(ev);
     });
     return map;
-  }, [data]);
+  }, [allEvents, moduleFilter]);
 
   const calendarCells = useMemo(() => {
     const firstDay = new Date(viewMonth.year, viewMonth.month, 1);
@@ -101,89 +114,89 @@ export default function HomeModule() {
   const selectedEvents = eventsByDate[selectedDate] || [];
 
   return (
-    <div className="space-y-6">
-      {/* Summary 4 Cards */}
+    <div className="space-y-5">
+      {/* 4 Kartu Ringkasan Bersih */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <button
           type="button"
           onClick={() => setActiveModule('todos')}
-          className="text-left rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 hover:border-[#4E7A65]/50 transition"
+          className="text-left rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 hover:border-[#4E7A65]/50 transition shadow-sm"
         >
           <div className="flex items-center justify-between text-[#6E6A65] mb-2">
             <span className="text-xs font-medium">Tugas Hari Ini</span>
             <CheckSquare className="h-4 w-4 text-[#D96B43]" />
           </div>
-          <p className="text-xl font-bold text-[#2B2A29]">
+          <p className="text-lg sm:text-xl font-bold text-[#2B2A29]">
             {summary.todosDone}/{summary.todosTodayCount}
           </p>
-          <p className="text-[11px] text-[#6E6A65] mt-0.5">Selesai hari ini</p>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveModule('finance')}
-          className="text-left rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 hover:border-[#4E7A65]/50 transition"
+          className="text-left rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 hover:border-[#4E7A65]/50 transition shadow-sm"
         >
           <div className="flex items-center justify-between text-[#6E6A65] mb-2">
-            <span className="text-xs font-medium">Pengeluaran Hari Ini</span>
+            <span className="text-xs font-medium">Pengeluaran</span>
             <Wallet className="h-4 w-4 text-[#D96B43]" />
           </div>
-          <p className="text-xl font-bold text-[#2B2A29] truncate">
+          <p className="text-lg sm:text-xl font-bold text-[#2B2A29] truncate">
             {formatRupiah(summary.expenseToday)}
           </p>
-          <p className="text-[11px] text-[#6E6A65] mt-0.5">Klik untuk catat</p>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveModule('exercise')}
-          className="text-left rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 hover:border-[#4E7A65]/50 transition"
+          className="text-left rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 hover:border-[#4E7A65]/50 transition shadow-sm"
         >
           <div className="flex items-center justify-between text-[#6E6A65] mb-2">
             <span className="text-xs font-medium">Olahraga 7 Hari</span>
             <Dumbbell className="h-4 w-4 text-[#4E7A65]" />
           </div>
-          <p className="text-xl font-bold text-[#2B2A29]">
+          <p className="text-lg sm:text-xl font-bold text-[#2B2A29]">
             {summary.sessionsWeek} sesi
+            <span className="text-xs font-normal text-[#6E6A65] ml-1.5">({summary.minsWeek}m)</span>
           </p>
-          <p className="text-[11px] text-[#6E6A65] mt-0.5">Total {summary.minsWeek} menit</p>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveModule('finance')}
-          className="text-left rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 hover:border-[#4E7A65]/50 transition"
+          className="text-left rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 hover:border-[#4E7A65]/50 transition shadow-sm"
         >
           <div className="flex items-center justify-between text-[#6E6A65] mb-2">
             <span className="text-xs font-medium">Total Saldo</span>
             <Landmark className="h-4 w-4 text-[#4E7A65]" />
           </div>
-          <p className="text-xl font-bold text-[#4E7A65] truncate">
+          <p className="text-lg sm:text-xl font-bold text-[#4E7A65] truncate">
             {formatRupiah(summary.totalBalance)}
-          </p>
-          <p className="text-[11px] text-[#6E6A65] mt-0.5">
-            {(data.finance?.wallets || []).length} dompet aktif
           </p>
         </button>
       </div>
 
-      {/* Kalender Terpadu + Agenda Hari Terpilih */}
+      {/* Kalender Modern + Panel Agenda */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 sm:p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <CalendarIcon className="h-5 w-5 text-[#4E7A65]" />
-              <h2 className="text-base font-bold text-[#2B2A29]">
-                Kalender Terpadu — {MONTHS_ID[viewMonth.month]} {viewMonth.year}
+        <div className="lg:col-span-2 rounded-3xl border border-[#E8E5DF] bg-[#FFFFFF] shadow-sm overflow-hidden">
+          {/* Header Kalender */}
+          <div className="px-4 sm:px-5 py-3.5 bg-[#FAF9F6]/80 border-b border-[#E8E5DF] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="h-8 w-8 rounded-xl bg-[#4E7A65] text-white flex items-center justify-center shrink-0 shadow-sm">
+                <CalendarIcon className="h-4 w-4" />
+              </div>
+              <h2 className="text-base sm:text-lg font-bold text-[#2B2A29] truncate">
+                {MONTHS_ID[viewMonth.month]} {viewMonth.year}
               </h2>
             </div>
-            <div className="flex items-center gap-1.5">
+
+            <div className="inline-flex items-center rounded-xl border border-[#E8E5DF] bg-[#FFFFFF] p-0.5 shrink-0">
               <button
                 type="button"
                 onClick={prevMonth}
-                className="p-1.5 rounded-lg border border-[#E8E5DF] text-[#6E6A65] hover:bg-[#FAF9F6]"
+                aria-label="Bulan sebelumnya"
+                className="p-1.5 rounded-lg text-[#6E6A65] hover:bg-[#FAF9F6] hover:text-[#2B2A29] transition"
               >
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
@@ -192,106 +205,151 @@ export default function HomeModule() {
                   setViewMonth({ year: now.getFullYear(), month: now.getMonth() });
                   setSelectedDate(today);
                 }}
-                className="px-2.5 py-1 rounded-lg border border-[#E8E5DF] text-xs font-medium text-[#2B2A29] hover:bg-[#FAF9F6]"
+                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#4E7A65] hover:bg-[#4E7A65]/10 whitespace-nowrap transition"
               >
                 Hari Ini
               </button>
               <button
                 type="button"
                 onClick={nextMonth}
-                className="p-1.5 rounded-lg border border-[#E8E5DF] text-[#6E6A65] hover:bg-[#FAF9F6]"
+                aria-label="Bulan berikutnya"
+                className="p-1.5 rounded-lg text-[#6E6A65] hover:bg-[#FAF9F6] hover:text-[#2B2A29] transition"
               >
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
 
-          {/* Grid Kalender */}
-          <div className="grid grid-cols-7 gap-1 text-center">
-            {DAYS_HEADER.map((d) => (
-              <div key={d} className="py-1.5 text-[11px] font-semibold text-[#6E6A65]">
-                {d}
-              </div>
-            ))}
-            {calendarCells.map((iso, idx) => {
-              if (!iso) return <div key={`empty_${idx}`} className="h-12 sm:h-14" />;
-              const dayNum = parseInt(iso.split('-')[2], 10);
-              const evs = eventsByDate[iso] || [];
-              const isToday = iso === today;
-              const isSelected = iso === selectedDate;
-              const uniqueModules = [...new Set(evs.map((e) => e.module))].slice(0, 4);
-
-              return (
-                <button
-                  key={iso}
-                  type="button"
-                  onClick={() => setSelectedDate(iso)}
-                  className={`h-12 sm:h-14 rounded-xl flex flex-col items-center justify-center gap-1 border transition ${
-                    isSelected
-                      ? 'border-[#4E7A65] bg-[#4E7A65]/10 font-bold text-[#3F6553]'
-                      : isToday
-                      ? 'border-[#D96B43]/50 bg-[#D96B43]/5 font-semibold text-[#D96B43]'
-                      : 'border-transparent hover:bg-[#FAF9F6] text-[#2B2A29]'
+          {/* Grid Hari */}
+          <div className="p-3 sm:p-5">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center">
+              {DAYS_HEADER.map((d, i) => (
+                <div
+                  key={d}
+                  className={`py-1.5 text-[11px] font-semibold uppercase tracking-wider ${
+                    i === 0 || i === 6 ? 'text-[#D96B43]/80' : 'text-[#6E6A65]'
                   }`}
                 >
-                  <span className="text-xs sm:text-sm">{dayNum}</span>
-                  <div className="flex items-center gap-0.5 h-1.5">
-                    {uniqueModules.map((mod) => (
-                      <span
-                        key={mod}
-                        className={`h-1.5 w-1.5 rounded-full ${MODULE_COLORS[mod]?.dot || 'bg-gray-400'}`}
-                      />
-                    ))}
-                  </div>
+                  {d}
+                </div>
+              ))}
+
+              {calendarCells.map((iso, idx) => {
+                if (!iso) return <div key={`empty_${idx}`} className="h-11 sm:h-12" />;
+                const dayNum = parseInt(iso.split('-')[2], 10);
+                const evs = eventsByDate[iso] || [];
+                const isToday = iso === today;
+                const isSelected = iso === selectedDate;
+                const uniqueModules = [...new Set(evs.map((e) => e.module))].slice(0, 4);
+
+                return (
+                  <button
+                    key={iso}
+                    type="button"
+                    onClick={() => setSelectedDate(iso)}
+                    className={`h-11 sm:h-12 rounded-2xl flex flex-col items-center justify-center gap-1 transition active:scale-95 ${
+                      isSelected
+                        ? 'bg-[#4E7A65] text-white font-bold shadow-sm'
+                        : isToday
+                        ? 'bg-[#D96B43]/10 text-[#C25A34] ring-1 ring-[#D96B43]/40 font-bold'
+                        : evs.length > 0
+                        ? 'bg-[#FAF9F6] hover:bg-[#4E7A65]/10 text-[#2B2A29] font-semibold'
+                        : 'hover:bg-[#FAF9F6] text-[#2B2A29]/85'
+                    }`}
+                  >
+                    <span className="text-xs sm:text-sm leading-none">{dayNum}</span>
+                    <div className="flex items-center gap-0.5 h-1.5">
+                      {uniqueModules.map((mod) => (
+                        <span
+                          key={mod}
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            isSelected ? 'bg-white/90' : MODULE_COLORS[mod]?.dot || 'bg-gray-400'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Legenda Interaktif Simetris (Filter Kalender per Modul) */}
+          <div className="px-3 sm:px-5 py-3 bg-[#FAF9F6]/80 border-t border-[#E8E5DF] grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+            {Object.entries(MODULE_COLORS).map(([key, meta]) => {
+              const active = moduleFilter === key;
+              const count = monthCounts[key] || 0;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setModuleFilter((prev) => (prev === key ? 'all' : key))}
+                  title={`Filter kalender: ${meta.label}`}
+                  className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition ${
+                    active
+                      ? 'bg-[#4E7A65] text-white border-[#4E7A65] shadow-sm'
+                      : 'bg-[#FFFFFF] text-[#2B2A29] border-[#E8E5DF] hover:border-[#4E7A65]/50'
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full shrink-0 ${active ? 'bg-white' : meta.dot}`}
+                  />
+                  <span className="truncate">{meta.label}</span>
+                  {count > 0 && (
+                    <span
+                      className={`text-[10px] font-bold ${
+                        active ? 'text-white/85' : 'text-[#6E6A65]'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
-
-          {/* Legenda 6 Modul */}
-          <div className="flex flex-wrap gap-3 pt-2 border-t border-[#E8E5DF]">
-            {Object.entries(MODULE_COLORS).map(([key, meta]) => (
-              <div key={key} className="flex items-center gap-1.5 text-[11px] text-[#6E6A65]">
-                <span className={`h-2 w-2 rounded-full ${meta.dot}`} />
-                <span>{meta.label}</span>
-              </div>
-            ))}
-          </div>
         </div>
 
         {/* Panel Agenda Tanggal Terpilih */}
-        <div className="rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4 sm:p-5 flex flex-col">
-          <div className="pb-3 border-b border-[#E8E5DF]">
-            <p className="text-xs font-medium text-[#6E6A65]">Agenda Tanggal</p>
-            <h3 className="text-base font-bold text-[#2B2A29]">
+        <div className="rounded-3xl border border-[#E8E5DF] bg-[#FFFFFF] shadow-sm overflow-hidden flex flex-col">
+          <div className="px-5 py-3.5 bg-[#FAF9F6]/80 border-b border-[#E8E5DF] flex items-center justify-between gap-2">
+            <h3 className="text-sm sm:text-base font-bold text-[#2B2A29] truncate">
               {formatDateID(selectedDate, { fullMonth: true, relative: true })}
             </h3>
+            {selectedEvents.length > 0 && (
+              <span className="rounded-full bg-[#4E7A65]/10 text-[#3F6553] px-2.5 py-0.5 text-[11px] font-bold shrink-0">
+                {selectedEvents.length} agenda
+              </span>
+            )}
           </div>
 
-          <div className="flex-1 overflow-y-auto py-3 space-y-2.5 max-h-[340px]">
+          <div className="flex-1 overflow-y-auto p-4 space-y-2.5 max-h-[340px]">
             {selectedEvents.length === 0 ? (
-              <p className="text-sm text-[#6E6A65] py-8 text-center">
-                Tidak ada agenda tercatat di tanggal ini.
-              </p>
+              <div className="py-10 flex flex-col items-center justify-center text-center gap-2 text-[#6E6A65]">
+                <div className="h-10 w-10 rounded-2xl bg-[#FAF9F6] border border-[#E8E5DF] flex items-center justify-center">
+                  <CalendarIcon className="h-4 w-4 text-[#6E6A65]/70" />
+                </div>
+                <p className="text-xs">Belum ada agenda di tanggal ini.</p>
+              </div>
             ) : (
               selectedEvents.map((ev) => {
                 const modStyle = MODULE_COLORS[ev.module] || {};
                 return (
                   <div
                     key={ev.id}
-                    className="rounded-xl border border-[#E8E5DF] bg-[#FAF9F6] p-3 flex items-start justify-between gap-2"
+                    className="rounded-2xl border border-[#E8E5DF] bg-[#FAF9F6]/70 p-3 flex items-center justify-between gap-2.5 hover:border-[#4E7A65]/40 transition"
                   >
                     <div className="min-w-0 space-y-1">
-                      <span className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-semibold ${modStyle.badge}`}>
+                      <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${modStyle.badge}`}>
                         {modStyle.label}
                       </span>
-                      <p className="text-sm font-semibold text-[#2B2A29] truncate">{ev.title}</p>
-                      <p className="text-xs text-[#6E6A65] truncate">{ev.subtitle}</p>
+                      <p className="text-xs sm:text-sm font-semibold text-[#2B2A29] truncate">{ev.title}</p>
+                      <p className="text-[11px] text-[#6E6A65] truncate">{ev.subtitle}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setActiveModule(ev.module)}
-                      className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#4E7A65] hover:bg-[#3F6553] text-white text-[11px] font-semibold px-2.5 py-1.5 transition"
+                      className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-[#4E7A65] hover:bg-[#3F6553] text-white text-[11px] font-semibold px-2.5 py-1.5 transition"
                     >
                       <span>Buka</span>
                       <ArrowRight className="h-3 w-3" />

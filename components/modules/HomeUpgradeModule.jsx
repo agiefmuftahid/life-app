@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Plus, Trash2, Pencil, Hammer, PiggyBank } from 'lucide-react';
 import { Bar } from 'react-chartjs-2';
 import '@/lib/chartSetup';
-import { BASE_CHART_OPTIONS } from '@/lib/chartSetup';
+import { RUPIAH_CHART_OPTIONS } from '@/lib/chartSetup';
 import { useApp } from '@/context/AppContext';
 import { formatRupiah, generateId } from '@/lib/formatters';
 import RupiahInput from '@/components/common/RupiahInput';
@@ -17,7 +17,7 @@ import InsightsAndChartRow from '@/components/common/InsightsAndChartRow';
 const STATUSES = ['Ide', 'Nabung', 'Proses', 'Selesai'];
 
 export default function HomeUpgradeModule() {
-  const { data, updateData } = useApp();
+  const { data, updateData, confirmDelete, showToast } = useApp();
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -91,10 +91,17 @@ export default function HomeUpgradeModule() {
   };
 
   const deleteItem = (id) => {
-    updateData((prev) => ({
-      ...prev,
-      homeUpgrade: prev.homeUpgrade.filter((i) => i.id !== id),
-    }));
+    confirmDelete({
+      title: 'Hapus Rencana?',
+      message: 'Yakin ingin menghapus rencana Home Upgrade ini?',
+      onConfirm: () => {
+        updateData((prev) => ({
+          ...prev,
+          homeUpgrade: prev.homeUpgrade.filter((i) => i.id !== id),
+        }));
+        showToast('Rencana dihapus', 'info');
+      },
+    });
   };
 
   const filtered = useMemo(
@@ -139,7 +146,7 @@ export default function HomeUpgradeModule() {
 
       <InsightsAndChartRow moduleKey="homeUpgrade" moduleName="Home Upgrade">
         <ChartCard title="Progres Dana Home Upgrade" subtitle="Estimasi vs tabungan terkumpul" heightClass="h-40">
-          <Bar data={chartData} options={BASE_CHART_OPTIONS} />
+          <Bar data={chartData} options={RUPIAH_CHART_OPTIONS} />
         </ChartCard>
       </InsightsAndChartRow>
 

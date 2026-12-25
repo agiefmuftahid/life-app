@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Plus, Trash2, Pencil, BookOpen, Star } from 'lucide-react';
 import { Doughnut } from 'react-chartjs-2';
 import '@/lib/chartSetup';
+import { DOUGHNUT_CHART_OPTIONS } from '@/lib/chartSetup';
 import { useApp } from '@/context/AppContext';
 import { generateId } from '@/lib/formatters';
 import SearchBar from '@/components/common/SearchBar';
@@ -41,7 +42,7 @@ function StarRating({ value = 0, onChange, size = 'h-4 w-4' }) {
 }
 
 export default function BooksModule() {
-  const { data, updateData } = useApp();
+  const { data, updateData, confirmDelete, showToast } = useApp();
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -144,10 +145,17 @@ export default function BooksModule() {
   };
 
   const deleteBook = (id) => {
-    updateData((prev) => ({
-      ...prev,
-      books: prev.books.filter((b) => b.id !== id),
-    }));
+    confirmDelete({
+      title: 'Hapus Buku?',
+      message: 'Yakin ingin menghapus buku ini dari daftar bacaan?',
+      onConfirm: () => {
+        updateData((prev) => ({
+          ...prev,
+          books: prev.books.filter((b) => b.id !== id),
+        }));
+        showToast('Buku dihapus', 'info');
+      },
+    });
   };
 
   const filtered = useMemo(
@@ -193,7 +201,7 @@ export default function BooksModule() {
       <InsightsAndChartRow moduleKey="books" moduleName="Books">
         <ChartCard title="Status Bacaan" subtitle="Ingin dibaca, sedang dibaca & selesai" heightClass="h-40">
           <div className="h-full flex items-center justify-center">
-            <Doughnut data={chartData} options={{ maintainAspectRatio: false }} />
+            <Doughnut data={chartData} options={DOUGHNUT_CHART_OPTIONS} />
           </div>
         </ChartCard>
       </InsightsAndChartRow>

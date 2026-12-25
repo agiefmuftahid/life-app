@@ -22,7 +22,7 @@ const SEVERITY_BADGE = {
 };
 
 export default function HealthModule() {
-  const { data, updateData } = useApp();
+  const { data, updateData, confirmDelete, showToast } = useApp();
   const [subTab, setSubTab] = useState('meds');
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
@@ -184,13 +184,20 @@ export default function HealthModule() {
   };
 
   const deleteEntry = (key, id) => {
-    updateData((prev) => ({
-      ...prev,
-      health: {
-        ...prev.health,
-        [key]: prev.health[key].filter((x) => x.id !== id),
+    confirmDelete({
+      title: 'Hapus Catatan Kesehatan?',
+      message: 'Yakin ingin menghapus data ini?',
+      onConfirm: () => {
+        updateData((prev) => ({
+          ...prev,
+          health: {
+            ...prev.health,
+            [key]: prev.health[key].filter((x) => x.id !== id),
+          },
+        }));
+        showToast('Data dihapus', 'info');
       },
-    }));
+    });
   };
 
   const chartData = useMemo(

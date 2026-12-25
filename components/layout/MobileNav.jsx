@@ -20,7 +20,7 @@ export default function MobileNav() {
       <button
         type="button"
         onClick={() => handleSelect(key)}
-        className={`flex flex-col items-center justify-center gap-1 py-2 px-2 flex-1 text-[11px] font-medium transition ${
+        className={`flex flex-col items-center justify-center gap-0.5 py-2 px-1 flex-1 text-[10px] font-medium transition ${
           active ? 'text-[#4E7A65] font-semibold' : 'text-[#6E6A65]'
         }`}
       >
@@ -32,25 +32,28 @@ export default function MobileNav() {
 
   return (
     <>
-      {/* Floating Action Button (+) Terracotta */}
-      <button
-        type="button"
-        onClick={() => setQuickAddOpen(true)}
-        aria-label="Catat Cepat"
-        className="md:hidden fixed bottom-20 right-4 z-40 h-14 w-14 rounded-full bg-[#D96B43] hover:bg-[#C25A34] text-white shadow-lg flex items-center justify-center transition active:scale-95"
-      >
-        <Plus className="h-7 w-7 stroke-[2.75]" />
-      </button>
-
-      {/* Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FFFFFF]/95 backdrop-blur border-t border-[#E8E5DF] flex items-center justify-around px-2 pb-safe">
+      {/* Bottom Navigation Bar — 5 slot simetris dengan tombol (+) Terracotta di tengah */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FFFFFF]/95 backdrop-blur border-t border-[#E8E5DF] flex items-center justify-around px-1.5 pb-safe">
         {navBtn('home', 'Beranda', Home)}
         {navBtn('finance', 'Finance', Wallet)}
+
+        {/* Center Quick Add (+) Button — tidak menutupi konten atau tombol lain */}
+        <div className="flex-1 flex items-center justify-center py-1">
+          <button
+            type="button"
+            onClick={() => setQuickAddOpen(true)}
+            aria-label="Catat Cepat"
+            className="h-11 w-11 rounded-2xl bg-[#D96B43] hover:bg-[#C25A34] text-white shadow-md flex items-center justify-center transition active:scale-95"
+          >
+            <Plus className="h-6 w-6 stroke-[2.75]" />
+          </button>
+        </div>
+
         {navBtn('todos', 'Daily', CheckSquare)}
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          className={`flex flex-col items-center justify-center gap-1 py-2 px-2 flex-1 text-[11px] font-medium transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 py-2 px-1 flex-1 text-[10px] font-medium transition ${
             drawerOpen ? 'text-[#4E7A65] font-semibold' : 'text-[#6E6A65]'
           }`}
         >
@@ -62,16 +65,10 @@ export default function MobileNav() {
       {/* Drawer Semua Modul (11) */}
       {drawerOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/35 backdrop-blur-[1px]">
-          <div
-            className="flex-1"
-            onClick={() => setDrawerOpen(false)}
-          />
+          <div className="flex-1" onClick={() => setDrawerOpen(false)} />
           <div className="bg-[#FAF9F6] rounded-t-3xl border-t border-[#E8E5DF] max-h-[82vh] flex flex-col shadow-2xl">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[#E8E5DF] bg-[#FFFFFF] rounded-t-3xl">
-              <div>
-                <h2 className="text-base font-bold text-[#2B2A29]">Semua Modul (11)</h2>
-                <p className="text-xs text-[#6E6A65]">Pilih modul untuk dicatat atau dipantau</p>
-              </div>
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E8E5DF] bg-[#FFFFFF] rounded-t-3xl">
+              <h2 className="text-base font-bold text-[#2B2A29]">Semua Modul</h2>
               <div className="flex items-center gap-2">
                 <button
                   type="button"

@@ -15,7 +15,7 @@ import InsightsAndChartRow from '@/components/common/InsightsAndChartRow';
 import TagInput, { TagBadges, normalizeTags } from '@/components/common/TagInput';
 
 export default function NotesModule() {
-  const { data, updateData } = useApp();
+  const { data, updateData, confirmDelete, showToast } = useApp();
   const [search, setSearch] = useState('');
   const [tagFilter, setTagFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -68,10 +68,17 @@ export default function NotesModule() {
   };
 
   const deleteNote = (id) => {
-    updateData((prev) => ({
-      ...prev,
-      notes: prev.notes.filter((n) => n.id !== id),
-    }));
+    confirmDelete({
+      title: 'Hapus Catatan?',
+      message: 'Yakin ingin menghapus catatan ini?',
+      onConfirm: () => {
+        updateData((prev) => ({
+          ...prev,
+          notes: prev.notes.filter((n) => n.id !== id),
+        }));
+        showToast('Catatan dihapus', 'info');
+      },
+    });
   };
 
   const uniqueTags = useMemo(() => {

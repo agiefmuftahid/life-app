@@ -14,7 +14,7 @@ import ChartCard from '@/components/common/ChartCard';
 import InsightsAndChartRow from '@/components/common/InsightsAndChartRow';
 
 export default function ProjectsModule() {
-  const { data, updateData } = useApp();
+  const { data, updateData, confirmDelete, showToast } = useApp();
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -131,10 +131,17 @@ export default function ProjectsModule() {
   };
 
   const deleteProject = (id) => {
-    updateData((prev) => ({
-      ...prev,
-      projects: prev.projects.filter((p) => p.id !== id),
-    }));
+    confirmDelete({
+      title: 'Hapus Proyek?',
+      message: 'Proyek beserta semua sub-task di dalamnya akan dihapus.',
+      onConfirm: () => {
+        updateData((prev) => ({
+          ...prev,
+          projects: prev.projects.filter((p) => p.id !== id),
+        }));
+        showToast('Proyek dihapus', 'info');
+      },
+    });
   };
 
   const filtered = useMemo(

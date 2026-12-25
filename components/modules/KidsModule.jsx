@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Plus, Trash2, Pencil, Baby } from 'lucide-react';
 import { Doughnut } from 'react-chartjs-2';
 import '@/lib/chartSetup';
+import { DOUGHNUT_CHART_OPTIONS } from '@/lib/chartSetup';
 import { useApp } from '@/context/AppContext';
 import { formatDateID, generateId, getTodayISO } from '@/lib/formatters';
 import SearchBar from '@/components/common/SearchBar';
@@ -15,7 +16,7 @@ import InsightsAndChartRow from '@/components/common/InsightsAndChartRow';
 const CATEGORIES = ['Imunisasi & Dokter', 'Milestone', 'Kebutuhan Anak'];
 
 export default function KidsModule() {
-  const { data, updateData } = useApp();
+  const { data, updateData, confirmDelete, showToast } = useApp();
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -70,10 +71,17 @@ export default function KidsModule() {
   };
 
   const deleteItem = (id) => {
-    updateData((prev) => ({
-      ...prev,
-      kids: prev.kids.filter((k) => k.id !== id),
-    }));
+    confirmDelete({
+      title: 'Hapus Catatan Anak?',
+      message: 'Yakin ingin menghapus catatan ini?',
+      onConfirm: () => {
+        updateData((prev) => ({
+          ...prev,
+          kids: prev.kids.filter((k) => k.id !== id),
+        }));
+        showToast('Catatan dihapus', 'info');
+      },
+    });
   };
 
   const filtered = useMemo(
@@ -145,7 +153,7 @@ export default function KidsModule() {
       <InsightsAndChartRow moduleKey="kids" moduleName="Kids / Parenting">
         <ChartCard title="Catatan per Kategori" subtitle="Imunisasi, milestone & kebutuhan" heightClass="h-40">
           <div className="h-full flex items-center justify-center">
-            <Doughnut data={chartData} options={{ maintainAspectRatio: false }} />
+            <Doughnut data={chartData} options={DOUGHNUT_CHART_OPTIONS} />
           </div>
         </ChartCard>
       </InsightsAndChartRow>

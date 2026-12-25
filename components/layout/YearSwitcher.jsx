@@ -60,7 +60,7 @@ export default function YearSwitcher() {
       </button>
 
       {menuOpen && (
-        <div className="absolute right-0 mt-2 w-48 rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] shadow-xl py-1.5 z-40">
+        <div className="absolute left-0 md:left-auto md:right-0 mt-2 w-48 rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] shadow-xl py-1.5 z-40">
           <p className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#6E6A65]">
             Master Tahun
           </p>

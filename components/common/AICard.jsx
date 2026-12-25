@@ -54,10 +54,7 @@ export default function AICard({ moduleKey, moduleName, summaryText = '' }) {
           <div className="h-8 w-8 rounded-xl bg-[#4E7A65] text-white flex items-center justify-center shrink-0 shadow-sm">
             <Sparkles className="h-4 w-4" />
           </div>
-          <div className="min-w-0">
-            <h3 className="text-sm font-bold text-[#2B2A29] leading-tight">Quick Suggestions</h3>
-            <p className="text-[11px] text-[#6E6A65] truncate">Insight otomatis untuk {moduleName}</p>
-          </div>
+          <h3 className="text-sm font-bold text-[#2B2A29] leading-tight truncate">Quick Suggestions</h3>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">

@@ -15,7 +15,7 @@ import InsightsAndChartRow from '@/components/common/InsightsAndChartRow';
 import TagInput, { TagBadges, normalizeTags } from '@/components/common/TagInput';
 
 export default function ExerciseModule() {
-  const { data, updateData } = useApp();
+  const { data, updateData, confirmDelete, showToast } = useApp();
   const [search, setSearch] = useState('');
   const [logModalOpen, setLogModalOpen] = useState(false);
   const [logEditingId, setLogEditingId] = useState(null);
@@ -88,13 +88,20 @@ export default function ExerciseModule() {
   };
 
   const deleteLog = (id) => {
-    updateData((prev) => ({
-      ...prev,
-      exercise: {
-        ...prev.exercise,
-        logs: prev.exercise.logs.filter((l) => l.id !== id),
+    confirmDelete({
+      title: 'Hapus Log Olahraga?',
+      message: 'Yakin ingin menghapus sesi olahraga ini?',
+      onConfirm: () => {
+        updateData((prev) => ({
+          ...prev,
+          exercise: {
+            ...prev.exercise,
+            logs: prev.exercise.logs.filter((l) => l.id !== id),
+          },
+        }));
+        showToast('Log olahraga dihapus', 'info');
       },
-    }));
+    });
   };
 
   const openAddTarget = () => {
@@ -150,13 +157,20 @@ export default function ExerciseModule() {
   };
 
   const deleteTarget = (id) => {
-    updateData((prev) => ({
-      ...prev,
-      exercise: {
-        ...prev.exercise,
-        targets: prev.exercise.targets.filter((t) => t.id !== id),
+    confirmDelete({
+      title: 'Hapus Target Olahraga?',
+      message: 'Yakin ingin menghapus target ini?',
+      onConfirm: () => {
+        updateData((prev) => ({
+          ...prev,
+          exercise: {
+            ...prev.exercise,
+            targets: prev.exercise.targets.filter((t) => t.id !== id),
+          },
+        }));
+        showToast('Target dihapus', 'info');
       },
-    }));
+    });
   };
 
   const filteredLogs = useMemo(

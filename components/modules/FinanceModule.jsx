@@ -32,10 +32,11 @@ import {
   Coins,
   PieChart,
   Layers,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { Bar, Line } from 'react-chartjs-2';
 import '@/lib/chartSetup';
-import { BASE_CHART_OPTIONS } from '@/lib/chartSetup';
+import { RUPIAH_CHART_OPTIONS } from '@/lib/chartSetup';
 import { useApp } from '@/context/AppContext';
 import { addDaysISO, formatDateID, formatRupiah, generateId, getTodayISO } from '@/lib/formatters';
 import RupiahInput from '@/components/common/RupiahInput';
@@ -93,10 +94,11 @@ function DynamicIcon({ name, className = 'h-4 w-4' }) {
 }
 
 export default function FinanceModule() {
-  const { data, updateData } = useApp();
+  const { data, updateData, confirmDelete, showToast } = useApp();
   const today = getTodayISO();
   const [subTab, setSubTab] = useState('summary'); // 'summary' | 'categories' | 'wallets'
   const [trendMode, setTrendMode] = useState('7d'); // '7d' | '6m'
+  const [selectedMonth, setSelectedMonth] = useState(today.slice(0, 7));
 
   const finance = useMemo(() => data.finance || { wallets: [], categories: [], transactions: [] }, [data.finance]);
   const wallets = useMemo(() => finance.wallets || [], [finance.wallets]);
@@ -138,13 +140,20 @@ export default function FinanceModule() {
   const [walIcon, setWalIcon] = useState('landmark');
   const [walColor, setWalColor] = useState('sky');
 
+  // Transfer modal
+  const [transferModalOpen, setTransferModalOpen] = useState(false);
+  const [tfFrom, setTfFrom] = useState(wallets[0]?.id || '');
+  const [tfTo, setTfTo] = useState(wallets[1]?.id || wallets[0]?.id || '');
+  const [tfAmount, setTfAmount] = useState(0);
+  const [tfNote, setTfNote] = useState('');
+
   // History filters
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('all');
   const [filterCat, setFilterCat] = useState('all');
   const [filterWallet, setFilterWallet] = useState('all');
 
-  const currentMonth = today.slice(0, 7);
+  const currentMonth = selectedMonth || today.slice(0, 7);
 
   // Charts data
   const incomeVsExpenseData = useMemo(() => {
@@ -257,17 +266,73 @@ export default function FinanceModule() {
   };
 
   const deleteTransaction = (tx) => {
-    const reverseDelta = tx.type === 'income' ? -Number(tx.amount || 0) : Number(tx.amount || 0);
+    confirmDelete({
+      title: 'Hapus Transaksi?',
+      message: `Hapus "${tx.title}" (${formatRupiah(tx.amount)})? Saldo dompet akan otomatis dikembalikan.`,
+      onConfirm: () => {
+        updateData((prev) => ({
+          ...prev,
+          finance: {
+            ...prev.finance,
+            wallets: prev.finance.wallets.map((w) => {
+              let bal = Number(w.balance) || 0;
+              if (tx.type === 'transfer') {
+                if (w.id === tx.walletId) bal += Number(tx.amount || 0);
+                if (w.id === tx.toWalletId) bal -= Number(tx.amount || 0);
+              } else if (w.id === tx.walletId) {
+                const reverseDelta = tx.type === 'income' ? -Number(tx.amount || 0) : Number(tx.amount || 0);
+                bal += reverseDelta;
+              }
+              return { ...w, balance: bal };
+            }),
+            transactions: prev.finance.transactions.filter((t) => t.id !== tx.id),
+          },
+        }));
+        showToast('Transaksi dihapus', 'info');
+      },
+    });
+  };
+
+  const handleTransferSubmit = (e) => {
+    e.preventDefault();
+    const cleanAmt = Number(tfAmount) || 0;
+    const fromId = wallets.some((w) => w.id === tfFrom) ? tfFrom : wallets[0]?.id;
+    const toId = wallets.some((w) => w.id === tfTo) ? tfTo : wallets[1]?.id || wallets[0]?.id;
+    if (!fromId || !toId || fromId === toId || cleanAmt <= 0) return;
+
+    const fromName = wallets.find((w) => w.id === fromId)?.name || 'Dompet';
+    const toName = wallets.find((w) => w.id === toId)?.name || 'Dompet';
+
     updateData((prev) => ({
       ...prev,
       finance: {
         ...prev.finance,
-        wallets: prev.finance.wallets.map((w) =>
-          w.id === tx.walletId ? { ...w, balance: (Number(w.balance) || 0) + reverseDelta } : w
-        ),
-        transactions: prev.finance.transactions.filter((t) => t.id !== tx.id),
+        wallets: prev.finance.wallets.map((w) => {
+          if (w.id === fromId) return { ...w, balance: (Number(w.balance) || 0) - cleanAmt };
+          if (w.id === toId) return { ...w, balance: (Number(w.balance) || 0) + cleanAmt };
+          return w;
+        }),
+        transactions: [
+          {
+            id: generateId('tx'),
+            date: today,
+            type: 'transfer',
+            title: `Transfer: ${fromName} → ${toName}`,
+            amount: cleanAmt,
+            categoryId: '',
+            walletId: fromId,
+            toWalletId: toId,
+            note: tfNote.trim(),
+            photoId: null,
+          },
+          ...(prev.finance.transactions || []),
+        ],
       },
     }));
+    setTfAmount(0);
+    setTfNote('');
+    setTransferModalOpen(false);
+    showToast(`Transfer ${formatRupiah(cleanAmt)} berhasil`);
   };
 
   const handleInlineSubmit = (e) => {
@@ -282,6 +347,7 @@ export default function FinanceModule() {
     });
     setInlineTitle('');
     setInlineAmount(0);
+    showToast('Pengeluaran dicatat');
   };
 
   const openEditTransaction = (tx) => {
@@ -396,13 +462,21 @@ export default function FinanceModule() {
 
   const deleteCategory = (id) => {
     if (categories.length <= 1) return;
-    updateData((prev) => ({
-      ...prev,
-      finance: {
-        ...prev.finance,
-        categories: prev.finance.categories.filter((c) => c.id !== id),
+    const cat = categories.find((c) => c.id === id);
+    confirmDelete({
+      title: 'Hapus Pos Anggaran?',
+      message: `Hapus pos "${cat?.name || ''}"?`,
+      onConfirm: () => {
+        updateData((prev) => ({
+          ...prev,
+          finance: {
+            ...prev.finance,
+            categories: prev.finance.categories.filter((c) => c.id !== id),
+          },
+        }));
+        showToast('Pos anggaran dihapus', 'info');
       },
-    }));
+    });
   };
 
   // Wallet CRUD (min 1 wallet)
@@ -447,13 +521,21 @@ export default function FinanceModule() {
 
   const deleteWallet = (id) => {
     if (wallets.length <= 1) return;
-    updateData((prev) => ({
-      ...prev,
-      finance: {
-        ...prev.finance,
-        wallets: prev.finance.wallets.filter((w) => w.id !== id),
+    const w = wallets.find((x) => x.id === id);
+    confirmDelete({
+      title: 'Hapus Dompet?',
+      message: `Hapus dompet "${w?.name || ''}"?`,
+      onConfirm: () => {
+        updateData((prev) => ({
+          ...prev,
+          finance: {
+            ...prev.finance,
+            wallets: prev.finance.wallets.filter((x) => x.id !== id),
+          },
+        }));
+        showToast('Dompet dihapus', 'info');
       },
-    }));
+    });
   };
 
   const catMap = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c])), [categories]);
@@ -495,9 +577,17 @@ export default function FinanceModule() {
           {/* 2 Grafik Ringkas */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="rounded-2xl border border-[#E8E5DF] bg-[#FFFFFF] p-4">
-              <h3 className="text-sm font-bold text-[#2B2A29] mb-3">Pemasukan vs Pengeluaran (Bulan Ini)</h3>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <h3 className="text-sm font-bold text-[#2B2A29]">Pemasukan vs Pengeluaran</h3>
+                <input
+                  type="month"
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  className="rounded-lg border border-[#E8E5DF] bg-[#FAF9F6] px-2 py-1 text-[11px] font-semibold text-[#2B2A29]"
+                />
+              </div>
               <div className="h-52">
-                <Bar data={incomeVsExpenseData} options={BASE_CHART_OPTIONS} />
+                <Bar data={incomeVsExpenseData} options={RUPIAH_CHART_OPTIONS} />
               </div>
             </div>
 
@@ -526,7 +616,7 @@ export default function FinanceModule() {
                 </div>
               </div>
               <div className="h-52">
-                <Line data={trendChartData} options={BASE_CHART_OPTIONS} />
+                <Line data={trendChartData} options={RUPIAH_CHART_OPTIONS} />
               </div>
             </div>
           </div>
@@ -663,8 +753,13 @@ export default function FinanceModule() {
       {/* SUB-TAB 2: Pos Anggaran */}
       {subTab === 'categories' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-[#6E6A65]">{categories.length} pos anggaran aktif bulan ini</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <input
+              type="month"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="rounded-xl border border-[#E8E5DF] bg-[#FFFFFF] px-3 py-2 text-xs font-semibold text-[#2B2A29]"
+            />
             <button
               type="button"
               onClick={() => {
@@ -819,23 +914,41 @@ export default function FinanceModule() {
       {/* SUB-TAB 3: Dompet & Riwayat */}
       {subTab === 'wallets' && (
         <div className="space-y-5">
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-[#6E6A65]">{wallets.length} dompet / rekening terdaftar</p>
-            <button
-              type="button"
-              onClick={() => {
-                setWalEditingId(null);
-                setWalName('');
-                setWalBalance(0);
-                setWalIcon('landmark');
-                setWalColor('sky');
-                setWalModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#4E7A65] hover:bg-[#3F6553] text-white text-xs sm:text-sm font-semibold px-3.5 py-2 shadow-sm transition"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Tambah Dompet</span>
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-[#6E6A65]">{wallets.length} dompet / rekening</p>
+            <div className="flex items-center gap-2">
+              {wallets.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTfFrom(wallets[0]?.id || '');
+                    setTfTo(wallets[1]?.id || wallets[0]?.id || '');
+                    setTfAmount(0);
+                    setTfNote('');
+                    setTransferModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#4E7A65] text-[#4E7A65] hover:bg-[#4E7A65]/10 text-xs sm:text-sm font-semibold px-3 py-2 transition"
+                >
+                  <ArrowLeftRight className="h-4 w-4" />
+                  <span>Transfer</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setWalEditingId(null);
+                  setWalName('');
+                  setWalBalance(0);
+                  setWalIcon('landmark');
+                  setWalColor('sky');
+                  setWalModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#4E7A65] hover:bg-[#3F6553] text-white text-xs sm:text-sm font-semibold px-3.5 py-2 shadow-sm transition"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Tambah Dompet</span>
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -941,6 +1054,7 @@ export default function FinanceModule() {
                   <option value="all">Semua Tipe</option>
                   <option value="expense">Pengeluaran</option>
                   <option value="income">Pemasukan</option>
+                  <option value="transfer">Transfer</option>
                 </select>
                 <select
                   value={filterCat}
@@ -981,17 +1095,28 @@ export default function FinanceModule() {
                       </div>
                       <div className="flex items-center gap-2.5 shrink-0">
                         <PhotoThumb photoId={tx.photoId} className="h-9 w-9" />
-                        <span className={`text-sm font-bold ${tx.type === 'income' ? 'text-[#4E7A65]' : 'text-[#C84B31]'}`}>
-                          {tx.type === 'income' ? '+' : '-'}{formatRupiah(tx.amount)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => openEditTransaction(tx)}
-                          title="Edit transaksi"
-                          className="p-1 text-[#6E6A65] hover:text-[#4E7A65]"
+                        <span
+                          className={`text-sm font-bold ${
+                            tx.type === 'transfer'
+                              ? 'text-sky-600'
+                              : tx.type === 'income'
+                              ? 'text-[#4E7A65]'
+                              : 'text-[#C84B31]'
+                          }`}
                         >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
+                          {tx.type === 'transfer' ? '⇄ ' : tx.type === 'income' ? '+' : '-'}
+                          {formatRupiah(tx.amount)}
+                        </span>
+                        {tx.type !== 'transfer' && (
+                          <button
+                            type="button"
+                            onClick={() => openEditTransaction(tx)}
+                            title="Edit transaksi"
+                            className="p-1 text-[#6E6A65] hover:text-[#4E7A65]"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => deleteTransaction(tx)}
@@ -1081,6 +1206,64 @@ export default function FinanceModule() {
             className="w-full rounded-xl bg-[#4E7A65] hover:bg-[#3F6553] text-white font-semibold text-sm py-2.5"
           >
             {txEditing ? 'Simpan Perubahan' : 'Simpan Transaksi'}
+          </button>
+        </form>
+      </FormModal>
+
+      {/* Modal Transfer Antar Dompet */}
+      <FormModal
+        open={transferModalOpen}
+        onClose={() => setTransferModalOpen(false)}
+        title="Transfer Antar Dompet"
+        maxWidth="max-w-sm"
+      >
+        <form onSubmit={handleTransferSubmit} className="space-y-3">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-xs font-medium text-[#6E6A65] mb-1">Dari Dompet</label>
+              <select
+                value={tfFrom}
+                onChange={(e) => setTfFrom(e.target.value)}
+                className="w-full rounded-xl border border-[#E8E5DF] bg-[#FFFFFF] px-2.5 py-2 text-sm"
+              >
+                {wallets.map((w) => (
+                  <option key={w.id} value={w.id}>{w.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#6E6A65] mb-1">Ke Dompet</label>
+              <select
+                value={tfTo}
+                onChange={(e) => setTfTo(e.target.value)}
+                className="w-full rounded-xl border border-[#E8E5DF] bg-[#FFFFFF] px-2.5 py-2 text-sm"
+              >
+                {wallets.map((w) => (
+                  <option key={w.id} value={w.id}>{w.name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#6E6A65] mb-1">Nominal Transfer</label>
+            <RupiahInput value={tfAmount} onChange={setTfAmount} required />
+          </div>
+          <input
+            type="text"
+            value={tfNote}
+            onChange={(e) => setTfNote(e.target.value)}
+            placeholder="Catatan (opsional, mis. Tarik tunai ATM)"
+            className="w-full rounded-xl border border-[#E8E5DF] px-3 py-2 text-sm"
+          />
+          {tfFrom === tfTo && (
+            <p className="text-xs text-[#C84B31]">Pilih dompet asal dan tujuan yang berbeda.</p>
+          )}
+          <button
+            type="submit"
+            disabled={tfFrom === tfTo}
+            className="w-full rounded-xl bg-[#4E7A65] hover:bg-[#3F6553] text-white font-semibold text-sm py-2.5 disabled:opacity-50"
+          >
+            Transfer Sekarang
           </button>
         </form>
       </FormModal>
